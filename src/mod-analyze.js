@@ -5,7 +5,7 @@
   'use strict';
   var H = App.helpers, S = App.store, esc = App.esc, A = App.ads;
 
-  var state = { view: 'list', q: '', product: null, shots: [], busy: false };
+  var state = { view: 'list', q: '', product: null, shots: [], busy: false, kind: 'auto' };
 
   function shotsHtml() {
     if (!state.shots.length) return '';
@@ -75,6 +75,11 @@
       '<div class="cols">' +
         '<div class="stack">' +
           '<section class="panel"><h3>1 · 상세페이지 주소</h3>' +
+            '<div class="field"><label>링크 종류</label><div class="seg" id="an-kind">' +
+              [['auto', '자동 감지'], ['product', '상품 상세페이지'], ['media', '유튜브·SNS 콘텐츠'], ['blog', '블로그 글']].map(function (k) {
+                return '<button type="button" class="' + (state.kind === k[0] ? 'on' : '') + '" data-kind="' + k[0] + '">' + k[1] + '</button>';
+              }).join('') +
+            '</div><p class="tip">유튜브·인스타 링크는 상품이 아니라 콘텐츠로 분류합니다. 잘못 나오면 분석 뒤 분류를 직접 바꿀 수 있어요.</p></div>' +
             '<div class="field"><label for="an-url">상세페이지 링크</label>' +
             '<input id="an-url" type="text" inputmode="url" placeholder="https://... 상품 상세페이지 주소를 넣어 주세요"></div>' +
             '<div class="actions"><button class="btn btn-primary btn-block" type="button" id="an-run">사이트 읽고 분석하기</button></div>' +
@@ -112,6 +117,12 @@
       url: H.$('#an-url', root), text: H.$('#an-text', root), file: H.$('#an-shot', root),
       prog: H.$('#an-progress', root), err: H.$('#an-err', root)
     };
+
+    H.$('#an-kind', root).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kind]'); if (!b) return;
+      state.kind = b.getAttribute('data-kind');
+      H.$$('#an-kind button', root).forEach(function (x) { x.classList.toggle('on', x === b); });
+    });
 
     H.$('#an-shot', root).addEventListener('change', function () {
       var files = Array.prototype.slice.call(this.files || []);
@@ -185,7 +196,7 @@
       var ui = mountProgress(rowsFor(false));
       ui.set(0, 'on', text.replace(/\s/g, '').length + '자');
       ui.set(1, 'run');
-      var p = A.analyze({ text: text, url: url, via: via, rawTitle: rawTitle, id: state.reshootId || null });
+      var p = A.analyze({ text: text, url: url, via: via, rawTitle: rawTitle, id: state.reshootId || null, kind: state.kind });
       p.shots = state.shots.slice(0, 4);
       ui.set(1, 'on', '필드 6개');
       ui.set(2, 'run');
@@ -224,7 +235,7 @@
       }).then(function (res) {
         ui.set(1, 'on', res.via + ' · ' + res.text.replace(/\s/g, '').length + '자');
         ui.set(2, 'run');
-        var p = A.analyze({ text: res.text, url: url, via: res.via, rawTitle: res.title });
+        var p = A.analyze({ text: res.text, url: url, via: res.via, rawTitle: res.title, kind: state.kind });
         p.shots = state.shots.slice(0, 4);
         p.rawTitle = res.title || '';
         ui.set(2, 'on', p.chars + '자 정리');
@@ -274,6 +285,11 @@
               (p.discount ? '<span class="tag">' + esc(p.discount) + '</span>' : '') +
               (p.keywords || []).slice(0, 5).map(function (k) { return '<span class="tag">#' + esc(k) + '</span>'; }).join('') +
             '</div>' +
+            '<div class="field" style="margin-top:12px;max-width:300px"><label for="an-cat">분류 <span class="muted small">(잘못 나오면 바꾸세요)</span></label>' +
+              '<select id="an-cat">' + A.categories.map(function (c) {
+                return '<option value="' + esc(c.key) + '"' + (c.key === p.category ? ' selected' : '') + '>' + c.emoji + ' ' + esc(c.key) + '</option>';
+              }).join('') + '</select>' +
+              '<p class="tip">바꾸면 고객 3명·소구점 5개를 그 분류로 다시 만듭니다.</p></div>' +
           '</div>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
             '<button class="btn btn-sm btn-line" type="button" id="an-back">목록으로</button>' +
@@ -282,6 +298,8 @@
           '</div>' +
         '</div>' +
       '</div>' +
+
+      (p.warnings && p.warnings.length ? '<div class="notice" style="background:#FFF8EC;border-color:#F0D9A8;color:#7A5A15;margin-bottom:14px">⚠️ <div>' + p.warnings.map(function (w) { return esc(w); }).join('<br>') + '</div></div>' : '') +
 
       '<div class="panel"><h3>📌 상품의 신청 조건</h3>' +
         '<p class="psub">페이지와 가이드에서 읽은 내용이에요. 확정한 조건을 확인해 주세요. 직접 고치면 “직접 수정”으로 표시돼요.</p>' +
@@ -332,6 +350,13 @@
       '</div>';
 
     H.$('#an-back', root).addEventListener('click', function () { state.view = 'list'; listView(root); });
+    H.$('#an-cat', root).addEventListener('change', function () {
+      A.setCategory(p, this.value);
+      A.products.save(p);
+      state.product = A.products.get(p.id) || p;
+      detailView(root);
+      App.toast('분류를 “' + p.category + '”로 바꾸고 고객·소구점을 다시 만들었어요.');
+    });
     H.$('#an-del', root).addEventListener('click', function () {
       if (!window.confirm('“' + p.title + '” 분석을 보관함에서 지울까요?')) return;
       A.products.remove(p.id);
@@ -364,6 +389,9 @@
       '<div class="panel"><h3>✏️ 내용 수정</h3>' +
         '<p class="psub">페이지에서 잘못 읽은 값만 고치면 됩니다. 고친 칸은 “직접 수정”으로 표시돼요.</p>' +
         '<div class="field"><label for="ed-title">상품 이름</label><input id="ed-title" type="text" value="' + esc(p.title) + '"></div>' +
+        '<div class="field"><label for="ed-cat">분류</label><select id="ed-cat">' + A.categories.map(function (c) {
+          return '<option value="' + esc(c.key) + '"' + (c.key === p.category ? ' selected' : '') + '>' + c.emoji + ' ' + esc(c.key) + '</option>';
+        }).join('') + '</select><p class="tip">바꾸면 저장할 때 고객·소구점도 그 분류로 다시 만들어요.</p></div>' +
         '<div class="row2"><div class="field"><label for="ed-price">가격</label><input id="ed-price" type="text" value="' + esc(p.price || '') + '" placeholder="예: 월 3,000원부터"></div>' +
         '<div class="field"><label for="ed-benefit">대표 혜택 (한 줄)</label><input id="ed-benefit" type="text" value="' + esc((p.benefits || [])[0] || '') + '"></div></div>' +
         fields.map(function (f, i) {
@@ -375,6 +403,8 @@
     H.$('#ed-cancel', root).addEventListener('click', function () { detailView(root); });
     H.$('#ed-save', root).addEventListener('click', function () {
       p.title = H.$('#ed-title', root).value.trim() || p.title;
+      var cat = H.$('#ed-cat', root).value;
+      if (cat && cat !== p.category) A.setCategory(p, cat);
       p.price = H.$('#ed-price', root).value.trim();
       var b0 = H.$('#ed-benefit', root).value.trim();
       if (b0) p.benefits = [b0].concat((p.benefits || []).slice(1));
@@ -410,10 +440,10 @@
 
   App.register({
     id: 'analyze', emoji: '🔍', name: '사이트 분석하기', free: true, tag: '무료 · 분석',
-    desc: '상세페이지 주소를 넣으면 신청 조건·고객·소구점을 뽑아 보관함에 저장합니다.',
-    help: '상세페이지 주소를 넣으면 공개 리더 3경로로 읽고, 신청 조건 6칸(출처 문장 포함)·고객 3명·소구점 5개를 만들어 보관함에 저장합니다. 사이트가 막히면 본문 붙여넣기나 캡처 이미지로 이어서 분석합니다. 저장한 상품은 당근·인스타·컨닝페이퍼·카페 자판기가 그대로 불러다 씁니다.',
+    desc: '상세페이지·유튜브·블로그 주소를 넣으면 신청 조건·고객·소구점을 뽑아 보관함에 저장합니다.',
+    help: '상세페이지 주소를 넣으면 공개 리더 3경로로 읽고, 신청 조건 6칸(출처 문장 포함)·고객 3명·소구점 5개를 만들어 보관함에 저장합니다. 링크 종류(상품 상세페이지·유튜브/SNS 콘텐츠·블로그 글)를 고를 수 있고, 유튜브 링크는 콘텐츠로 분류해 시술·관리 같은 고객이 잘못 나오지 않습니다. 분류는 분석 뒤 직접 바꿀 수 있고, 바꾸면 고객·소구점도 다시 만들어집니다. 사이트가 막히면 본문 붙여넣기나 캡처 이미지로 이어서 분석합니다.',
     render: function (root) {
-      state = { view: 'list', q: '', product: null, shots: [], busy: false };
+      state = { view: 'list', q: '', product: null, shots: [], busy: false, kind: 'auto' };
       root.innerHTML = '<div id="an-root"></div>';
       var box = H.$('#an-root', root);
       if (state.view === 'list') listView(box);

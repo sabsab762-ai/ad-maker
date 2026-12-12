@@ -5,7 +5,6 @@
   'use strict';
   var H = App.helpers, S = App.store, esc = App.esc, A = App.ads;
 
-  var DONG_DEFAULT = '공덕동';
   var BUTTONS = ['바로가기', '문의하기', '구매하기', '신청하기'];
   var BUDGETS = [5000, 10000, 20000];
   var DISCLOSURE = '#광고 이 글은 제휴(어필리에이트) 활동의 일환으로, 링크를 통해 가입·구매하시면 작성자에게 소정의 수수료가 지급될 수 있습니다.';
@@ -20,7 +19,9 @@
     adType: 'display',
     landing: 'profile',
     button: '바로가기',
-    dong: DONG_DEFAULT,
+    dong: '',
+    area: '',
+    includePrice: true,
     budget: 10000,
     days: 7,
     busy: false,
@@ -30,6 +31,16 @@
   function reset() {
     st.product = null; st.titles = []; st.picked = ''; st.custom = '';
     st.creatives = []; st.photos = []; st.busy = false; st.phase = 'input';
+    st.area = ''; st.includePrice = true;
+  }
+
+  /* 제목 생성 조건 — 동네(광고 지역)와 지역 조건(서비스 지역)은 다르다 */
+  function titleOpts() {
+    return { dong: st.dong, area: st.area, includePrice: st.includePrice };
+  }
+  function productSource(p) {
+    return [p.title, p.price, (p.benefits || []).join(' '), (p.forWhom || []).join(' '),
+      (p.cautions || []).join(' '), (p.howTo || []).join(' '), p.text].filter(Boolean).join(' ');
   }
 
   /* ---------------- 소재 이미지 그리기 ---------------- */
@@ -352,7 +363,10 @@
   /* ---------------- 2단계 설정 + 결과 ---------------- */
   function buildAll(box, via) {
     st.phase = 'result';
-    st.titles = A.carrotTitles(st.product, { dong: st.dong });
+    /* 페이지에서 지역 조건을 찾았으면 채워 두고, 사용자가 고칠 수 있게 한다 */
+    if (!st.area) st.area = A.detectArea(st.product);
+    st.includePrice = !!A.priceShort(st.product);
+    st.titles = A.carrotTitles(st.product, titleOpts());
     st.picked = st.titles.length ? st.titles[0].text : st.product.title;
     st.custom = '';
     renderSetup(box, via);
@@ -376,17 +390,24 @@
           '<button type="button" class="' + (st.adType === 'display' ? 'on' : '') + '" data-type="display">디스플레이광고</button>' +
           '<button type="button" class="' + (st.adType === 'search' ? 'on' : '') + '" data-type="search">검색광고</button>' +
         '</div></div>' +
-        '<div class="row2"><div class="field"><label for="dg-dong">동네</label><input id="dg-dong" type="text" value="' + esc(st.dong) + '" placeholder="예: 공덕동"></div>' +
-        '<div class="field"><label for="dg-budget">하루 예산</label><select id="dg-budget">' +
+        '<div class="row2"><div class="field"><label for="dg-dong">광고 동네 <span class="muted small">(선택)</span></label><input id="dg-dong" type="text" value="' + esc(st.dong) + '" placeholder="예: 공덕동">' +
+        '<p class="tip">비우면 제목·이미지에 동네 이름을 넣지 않아요.</p></div>' +
+        '<div class="field"><label for="dg-area">지역 조건 <span class="muted small">(서비스 지역)</span></label><input id="dg-area" type="text" value="' + esc(st.area) + '" placeholder="예: 서울·경기">' +
+        '<p class="tip">광고 동네와 다른, 실제 서비스 지역이에요. 제목에 넣을 수 있어요.</p></div></div>' +
+        '<div class="row2"><div class="field"><label for="dg-budget">하루 예산</label><select id="dg-budget">' +
           BUDGETS.map(function (b) { return '<option value="' + b + '"' + (st.budget === b ? ' selected' : '') + '>' + A.won(b) + '원</option>'; }).join('') +
-        '</select></div></div>' +
-        '<div class="row2"><div class="field"><label for="dg-days">기간</label><select id="dg-days">' +
-          [2, 3, 7, 14, 30].map(function (d) { return '<option value="' + d + '"' + (st.days === d ? ' selected' : '') + '>' + d + '일</option>'; }).join('') +
         '</select></div>' +
-        '<div class="field"><label for="dg-landing">랜딩</label><select id="dg-landing">' +
+        '<div class="field"><label for="dg-days">기간</label><select id="dg-days">' +
+          [2, 3, 7, 14, 30].map(function (d) { return '<option value="' + d + '"' + (st.days === d ? ' selected' : '') + '>' + d + '일</option>'; }).join('') +
+        '</select></div></div>' +
+        '<div class="row2"><div class="field"><label for="dg-landing">랜딩</label><select id="dg-landing">' +
           '<option value="profile"' + (st.landing === 'profile' ? ' selected' : '') + '>비즈프로필</option>' +
           '<option value="site"' + (st.landing === 'site' ? ' selected' : '') + '>웹사이트 URL</option>' +
-        '</select></div></div>' +
+        '</select></div>' +
+        '<div class="field"><label>제목에 가격 넣기</label><div class="seg" id="dg-useprice">' +
+          '<button type="button" class="' + (st.includePrice && A.priceShort(p) ? 'on' : '') + '" data-useprice="1">넣기</button>' +
+          '<button type="button" class="' + (!(st.includePrice && A.priceShort(p)) ? 'on' : '') + '" data-useprice="0">빼기</button>' +
+        '</div>' + (A.priceShort(p) ? '<p class="tip">가격: ' + esc(p.price) + ' → 제목에 “' + esc(A.priceShort(p)) + '”로 들어가요.</p>' : '<p class="tip">가격이 확인되지 않아 넣을 수 없어요.</p>') + '</div></div>' +
         '<div class="field"><label>버튼</label><div class="chiprow" id="dg-btns" style="margin-top:0">' +
           BUTTONS.map(function (b) { return '<button class="chip' + (st.button === b ? ' on' : '') + '" type="button" data-btn="' + b + '">' + b + '</button>'; }).join('') +
         '</div></div>' +
@@ -407,8 +428,17 @@
     });
     H.$('#dg-dong', box).addEventListener('input', function () {
       st.dong = this.value;
-      st.titles = A.carrotTitles(st.product, { dong: st.dong });
-      renderTitles();
+      refreshTitles();
+    });
+    H.$('#dg-area', box).addEventListener('input', function () {
+      st.area = this.value;
+      refreshTitles();
+    });
+    H.$('#dg-useprice', box).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-useprice]'); if (!b) return;
+      st.includePrice = b.getAttribute('data-useprice') === '1';
+      H.$$('#dg-useprice button', box).forEach(function (x) { x.classList.toggle('on', x === b); });
+      refreshTitles();
     });
     H.$('#dg-budget', box).addEventListener('change', function () { st.budget = Number(this.value); renderSetting(); });
     H.$('#dg-days', box).addEventListener('change', function () { st.days = Number(this.value); renderSetting(); });
@@ -490,8 +520,10 @@
       App.copy(currentTitle(), this);
     });
     H.$('#dg-regen', right).addEventListener('click', function () {
-      st.titles = A.carrotTitles(p, { dong: st.dong }).reverse().slice(0, 10);
+      st.titles = A.carrotTitles(p, titleOpts()).reverse().slice(0, 10);
+      st.picked = st.titles.length ? st.titles[0].text : p.title;
       renderTitles();
+      regenerate();
       App.toast('제목을 다시 뽑았어요.');
     });
     H.$('#dg-allpng', right).addEventListener('click', function () {
@@ -528,6 +560,16 @@
   function currentTitle() {
     var t = (st.custom || '').trim();
     return t || st.picked || (st.product ? st.product.title : '');
+  }
+
+  var titleTimer = null;
+  function refreshTitles() {
+    if (!st.product) return;
+    st.titles = A.carrotTitles(st.product, titleOpts());
+    st.picked = st.titles.length ? st.titles[0].text : st.product.title;
+    renderTitles();
+    clearTimeout(titleTimer);
+    titleTimer = setTimeout(function () { regenerate(); }, 300);
   }
 
   function renderTitles() {
@@ -616,8 +658,10 @@
     if (!right) return;
     var box = H.$('#dg-review', right);
     if (!box || !st.product) return;
-    var text = [currentTitle()].concat(st.product.benefits || []).join(' ');
+    var p = st.product;
+    var text = [currentTitle()].concat(p.benefits || []).join(' ');
     var found = A.bannedCheck(text);
+    var facts = A.factCheck(text, productSource(p));
     var over = currentTitle().length > 30;
     var noPhoto = !st.photos.length;
     var rows = [];
@@ -627,7 +671,14 @@
     } else {
       rows.push('<div class="graybox" style="color:#158449"><b>금칙 표현 없음 ✓</b><br>최상급·보장·비방 표현이 제목과 혜택에서 발견되지 않았어요.</div>');
     }
+    if (facts.length) {
+      rows.push('<div class="graybox" style="margin-top:8px;background:#FFF6F6;border-color:#FFD9D9"><b style="color:#C63A3A">사실 확인 필요 ' + facts.length + '건</b><br>' +
+        facts.map(function (f) { return esc(f.w) + ' — <span class="small">' + esc(f.why) + '</span>'; }).join('<br>') + '</div>');
+    } else {
+      rows.push('<div class="graybox" style="margin-top:8px;color:#158449"><b>입력에 없는 기간·숫자 없음 ✓</b><br>제목과 혜택의 숫자·기간 문구가 입력한 내용과 맞아요.</div>');
+    }
     if (over) rows.push('<div class="graybox" style="margin-top:8px"><b>제목 ' + currentTitle().length + '자</b><br>30자를 넘어 동네 이름이 “우리 동네”로 표시됩니다. 줄이는 편이 좋아요.</div>');
+    if (!st.dong && !st.area) rows.push('<div class="graybox" style="margin-top:8px"><b>지역 조건이 비어 있어요</b><br>광고할 동네나 서비스 지역(예: 서울·경기)을 넣으면 제목에 지역명이 들어갑니다. 지금은 지역명을 넣지 않았어요.</div>');
     if (noPhoto) rows.push('<div class="graybox" style="margin-top:8px"><b>사진을 올리면 더 좋아요</b><br>당근은 직접 찍은 자연스러운 사진이 유리합니다. 지금은 글자 소재만 있습니다.</div>');
     rows.push('<div class="graybox" style="margin-top:8px"><b>심사 안내</b><br>영업일 1~2일. 사진·문구·랜딩·업종을 모두 봅니다. 아래 표현은 증빙이 없으면 지워 주세요.<br>' +
       '<span class="small">최고·최저·1위·유일·완벽 / 100%·보장·무조건·부작용 없음 / 경쟁사 실명 비교 / 당근 로고·남의 사진</span></div>');
@@ -645,7 +696,7 @@
       '· 상품: ' + (p.title || ''),
       '· 광고 종류: ' + (st.adType === 'search' ? '검색광고' : '디스플레이광고'),
       '· 랜딩: ' + (st.landing === 'site' ? '웹사이트 URL · ' + (p.url || '') : '비즈프로필') + ' / 버튼: ' + st.button,
-      '· 지역: ' + (st.dong || '') + ' (최소 3만 명 이상 권장)',
+      '· 지역: 광고 동네 ' + (st.dong || '미입력(제목·이미지에 동네 없음)') + ' / 서비스 지역 ' + (st.area || '미입력'),
       '· 하루 예산: ' + A.won(st.budget) + '원 · 기간 ' + st.days + '일 · 최대 지출 ' + A.won(monthlyCost()) + '원',
       '· 소재: 제목 ' + st.creatives.length + '세트 + 이미지 ' + st.creatives.length + '장',
       '· 제목: ' + currentTitle(),
@@ -661,7 +712,7 @@
     box.innerHTML =
       '<div class="kv"><b>광고 종류</b><span>' + (st.adType === 'search' ? '검색광고 (사진+제목+소개)' : '디스플레이광고 (피드 카드형)') + '</span></div>' +
       '<div class="kv"><b>랜딩</b><span>' + (st.landing === 'site' ? '웹사이트 URL' : '비즈프로필') + ' · 버튼 ' + esc(st.button) + '</span></div>' +
-      '<div class="kv"><b>지역</b><span>' + esc(st.dong || '—') + ' · 최소 3만 명 이상 권장</span></div>' +
+      '<div class="kv"><b>지역</b><span>광고 동네 ' + esc(st.dong || '미입력') + ' · 서비스 지역 ' + esc(st.area || '미입력') + '</span></div>' +
       '<div class="kv"><b>하루 예산</b><span>' + A.won(st.budget) + '원 (최소 5,000원)</span></div>' +
       '<div class="kv"><b>기간</b><span>' + st.days + '일 · 최대 ' + A.won(monthlyCost()) + '원</span></div>' +
       '<div class="kv"><b>소재</b><span>' + st.creatives.length + '세트 (제목·이미지 각각 다르게)</span></div>' +
@@ -714,7 +765,7 @@
   App.register({
     id: 'danggeun', emoji: '🥕', name: '당근 광고 자판기', free: false, tag: '당근 · 소재',
     desc: '상세페이지 주소 → 광고 제목 후보 10개 + 1080px 이미지 5세트 + 심사 체크.',
-    help: '상세페이지 주소를 넣으면 상품을 읽고 당근 규격(제목 30자·소재 5세트·1080×1080)에 맞춰 제목 후보 10개와 광고 이미지 5세트를 만듭니다. 금칙 표현·30자 초과·사진 유무를 자동으로 점검하고, 지역·예산·기간 집행 설정표까지 복사해 쓸 수 있습니다.',
+    help: '상세페이지 주소를 넣으면 상품을 읽고 당근 규격(제목 30자·소재 5세트·1080×1080)에 맞춰 제목 후보 10개와 광고 이미지 5세트를 만듭니다. 광고 동네와 서비스 지역(예: 서울·경기)을 따로 넣을 수 있고, 제목에 가격을 넣을지 고를 수 있습니다. 30자를 넘는 제목은 자동으로 줄이고, 금칙 표현·입력에 없는 기간/숫자·사진 유무를 자동으로 점검합니다.',
     render: function (root) {
       reset();
       var e = shell(root);

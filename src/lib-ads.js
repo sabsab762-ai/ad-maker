@@ -133,7 +133,11 @@
   }
   function isLive(u) { return /^https?:\/\//i.test(String(u || '').trim()); }
   function domainOf(u) {
-    try { return String(new URL(u).hostname).replace(/^www\./, ''); } catch (e) { return ''; }
+    var s = String(u || '').trim();
+    if (!s) return '';
+    try { return String(new URL(s).hostname).replace(/^www\./, ''); } catch (e) {}
+    var m = s.match(/^https?:\/\/([^\/?#:]+)/i) || s.match(/^([^\/?#\s]+)/);
+    return m ? m[1].replace(/^www\./i, '').toLowerCase() : '';
   }
 
   /* jina 결과의 머리말 분리 */
@@ -243,18 +247,64 @@
     { key: '식품·맛집', emoji: '🍽️', words: ['식당', '카페', '맛집', '배달', '식품', '정육', '과일', '커피', '디저트'] },
     { key: '교육·클래스', emoji: '📚', words: ['강의', '클래스', '학원', '교육', '자격증', '수강', '온라인 강의'] },
     { key: '여행·숙박', emoji: '✈️', words: ['여행', '숙소', '호텔', '펜션', '항공', '투어', '체험'] },
-    { key: '생활·가전', emoji: '🏠', words: ['가전', '냉장고', '세탁기', '에어컨', '가구', '침구', '생활'] },
-    { key: '쇼핑·패션', emoji: '🛍️', words: ['의류', '신발', '가방', '패션', '액세서리', '원피스', '티셔츠'] }
+    { key: '생활·가전', emoji: '🏠', words: ['가전', '냉장고', '세탁기', '에어컨', '가구', '침구', '생활', '커튼', '블라인드', '인테리어', '조명'] },
+    { key: '쇼핑·패션', emoji: '🛍️', words: ['의류', '신발', '가방', '패션', '액세서리', '원피스', '티셔츠'] },
+    { key: '콘텐츠·미디어', emoji: '🎬', words: ['유튜브', 'youtube', '영상', '채널', '구독', '쇼츠', '릴스', '방송', '브이로그'] }
+  ];
+  var CAT_CONTENT = { key: '콘텐츠·미디어', emoji: '🎬', words: [] };
+
+  /* 링크 종류(도메인) — 유튜브·SNS 링크를 상품 상세페이지로 오인하지 않게 */
+  var PLATFORMS = [
+    { key: 'youtube', label: '유튜브 채널·영상', media: true, re: /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i },
+    { key: 'instagram', label: '인스타그램', media: true, re: /(^|\.)instagram\.com$/i },
+    { key: 'threads', label: '스레드', media: true, re: /(^|\.)threads\.(net|com)$/i },
+    { key: 'tiktok', label: '틱톡', media: true, re: /(^|\.)tiktok\.com$/i },
+    { key: 'facebook', label: '페이스북', media: true, re: /(^|\.)facebook\.com$/i },
+    { key: 'blog', label: '블로그·글', media: true, re: /(^|\.)(blog\.naver\.com|blog\.daum\.net|tistory\.com|brunch\.co\.kr|medium\.com|velog\.io)$/i },
+    { key: 'smartstore', label: '스마트스토어', media: false, re: /(^|\.)(smartstore\.naver\.com|brand\.naver\.com)$/i },
+    { key: 'shop', label: '쇼핑몰', media: false, re: /(^|\.)(coupang\.com|gmarket\.co\.kr|11st\.co\.kr|auction\.co\.kr)$/i }
   ];
 
-  function categoryOf(text) {
+  function platformOf(urlOrDomain) {
+    var host = String(urlOrDomain || '').trim().toLowerCase();
+    if (!host) return null;
+    if (host.indexOf('://') !== -1) {
+      try { host = new URL(host).hostname; }
+      catch (e) { host = host.replace(/^https?:\/\//, '').split(/[\/?#]/)[0]; }
+    }
+    host = host.replace(/^www\./, '').replace(/:\d+$/, '');
+    for (var i = 0; i < PLATFORMS.length; i++) {
+      if (PLATFORMS[i].re.test(host)) return PLATFORMS[i];
+    }
+    return null;
+  }
+  function categoryByKey(key) {
+    for (var i = 0; i < CATEGORY_MAP.length; i++) if (CATEGORY_MAP[i].key === key) return CATEGORY_MAP[i];
+    return null;
+  }
+
+  /**
+   * categoryOf(text, opts)
+   * opts.kind : auto | product | media | blog  (사용자가 고른 입력 유형)
+   * opts.url / opts.domain / opts.platform
+   * 유튜브·SNS처럼 콘텐츠 링크면 영상 제목에 나온 단어(피부·시술 등)로
+   * 뷰티·건강에 잘못 분류되지 않도록 도메인을 우선한다.
+   */
+  function categoryOf(text, opts) {
+    opts = opts || {};
     var low = String(text || '').toLowerCase(), best = null, bestN = 0;
     CATEGORY_MAP.forEach(function (c) {
       var n = 0;
       c.words.forEach(function (w) { if (low.indexOf(w) !== -1) n += 1; });
       if (n > bestN) { bestN = n; best = c; }
     });
-    return best || { key: '생활·기타', emoji: '🧩', words: [] };
+    var found = best || { key: '생활·기타', emoji: '🧩', words: [] };
+    var kind = opts.kind || 'auto';
+    var plat = opts.platform || platformOf(opts.url || opts.domain || '');
+    if (kind === 'media' || kind === 'blog') return CAT_CONTENT;
+    if (kind === 'product') return found;
+    if (plat && plat.media) return CAT_CONTENT;
+    return found;
   }
 
   function keywordsOf(text, n) {
@@ -363,7 +413,17 @@
     var howSents = pickSent(sents, ['신청', '예약', '전화', '방문', '가입', '클릭', '구매', '주문', '신청서'], 5, CAUTION_W).filter(function (s) { return has(s, ['신청', '예약', '전화', '방문', '가입', '클릭', '구매', '주문', '링크']); });
     var cautionSents = pickSent(sents, ['주의', '제외', '불가', '제한', '유의', '조건', '별도', '경우', '어려'], 5);
 
-    var cat = categoryOf(title + ' ' + low);
+    var cat = categoryOf(title + ' ' + low, { kind: opts.kind || 'auto', platform: platformOf(domain) });
+    var plat = platformOf(domain);
+    var kind = opts.kind || 'auto';
+    var warnings = [];
+    if (plat && plat.media && kind === 'product') {
+      warnings.push(plat.label + ' 링크예요. 상품 상세페이지가 맞는지 확인해 주세요. 분류는 직접 바꿀 수 있어요.');
+    } else if (plat && plat.media) {
+      warnings.push(plat.label + ' 링크라 상품이 아니라 콘텐츠로 분류했어요. 판매할 상품 페이지라면 아래 ‘분류’를 직접 바꿔 주세요.');
+    } else if ((kind === 'media' || kind === 'blog') && (!plat || !plat.media)) {
+      warnings.push('콘텐츠로 지정해 분석했어요. 상품 페이지라면 아래 ‘분류’를 직접 바꿔 주세요.');
+    }
     var kws = keywordsOf(title + ' ' + sents.join(' '), 12);
     var priceLabel = '';
     if (minP && maxP && minP !== maxP) priceLabel = wonAuto(minP) + ' ~ ' + wonAuto(maxP);
@@ -382,6 +442,10 @@
       createdAt: opts.createdAt || H.nowStamp(),
       category: cat.key,
       emoji: cat.emoji,
+      categoryAuto: cat.key,
+      inputKind: kind,
+      platform: plat ? plat.key : '',
+      warnings: warnings,
       price: priceLabel,
       priceMin: minP,
       priceMax: maxP,
@@ -453,6 +517,11 @@
       { n: '한 벌로 여러 코디를 하고 싶은 사람', d: '실사용 후기 사진을 찾아보는 편', t: '활용' },
       { n: '세일 기간을 기다리던 사람', d: '할인율과 종료일이 기준', t: '가격' }
     ],
+    '콘텐츠·미디어': [
+      { n: '채널을 처음 본 시청자', d: '영상 제목만 보고 채널이 어떤 곳인지 가늠하는 사람', t: '신뢰' },
+      { n: '영상 내용을 실제로 써보려는 사람', d: '영상에서 본 걸 내 상황에 적용할 수 있는지 확인하려는 사람', t: '정보' },
+      { n: '구독·알림을 걸지 고민하는 사람', d: '다음 영상도 나에게 도움이 될지 판단 중인 사람', t: '관심' }
+    ],
     '생활·기타': [
       { n: '처음 알아보는 사람', d: '무엇을 먼저 확인해야 하는지부터 궁금한 상태', t: '기본' },
       { n: '가격을 비교 중인 사람', d: '숨은 비용과 조건까지 보고 싶은 사람', t: '가격' },
@@ -470,6 +539,22 @@
       if (i === 1 && p.price) d = d + ' (' + priceHint + ' 상태)';
       return { name: x.n, desc: d, tag: x.t };
     });
+  }
+
+  /* 분류를 직접 바꾸면 고객·소구점도 그 분류로 다시 만든다 */
+  function setCategory(p, key) {
+    var c = categoryByKey(key);
+    if (!p || !c) return p;
+    p.category = c.key;
+    p.emoji = c.emoji;
+    p.benefits = p.benefits || [];
+    p.forWhom = p.forWhom || [];
+    p.howTo = p.howTo || [];
+    p.cautions = p.cautions || [];
+    p.keywords = p.keywords || [];
+    p.personas = personasOf(p);
+    p.points = pointsOf(p);
+    return p;
   }
 
   /* ---- 소구점 5가지 ---- */
@@ -491,12 +576,19 @@
     if (p.howTo[0]) add('신청 방법이 간단하다는 점', p.howTo[0], 2);
     if (p.discount) add(p.discount + ' 안내', '할인·무료 조건은 종료일과 함께 적어야 합니다.', 1);
     if (p.category === '렌탈·타이어') add('교체 후 관리까지 포함', '렌탈은 "바꾸고 끝"이 아니라 점검·보관이 붙는다는 점이 결정 요인입니다.', 2);
+    if (p.category === '콘텐츠·미디어') add('영상에서 본 내용을 한눈에 정리', '콘텐츠 광고는 상품 가격보다 "무엇을 알려주는 영상인지"가 먼저 보여야 합니다. 영상 제목·썸네일과 같은 말로 소재를 맞추세요.', 0);
     if (out.length < 5 && p.keywords.length) {
       p.keywords.slice(0, 5).forEach(function (k) { if (out.length < 5) add(k + ' 키워드로 검색 잡기', '손님이 실제로 검색할 단어(' + k + ')를 제목·소개문구에 자연스럽게 넣습니다.', out.length); });
     }
+    var fillNames = ['믿을 수 있는 조건 안내', '상담·문의 응답 속도', '주변 이웃의 실제 후기'];
+    var k = 0;
+    while (out.length < 5 && k < 12) {
+      var fill = fillNames[k % 3] + (k >= 3 ? ' ' + (k - 1) : '');
+      add(fill, '페이지에서 근거 문장을 찾지 못했습니다. 실제 확인 후 숫자·후기를 채워 주세요.', k);
+      k++;
+    }
     while (out.length < 5) {
-      var fill = ['믿을 수 있는 조건 안내', '상담·문의 응답 속도', '주변 이웃의 실제 후기'][out.length % 3];
-      add(fill, '페이지에서 근거 문장을 찾지 못했습니다. 실제 확인 후 숫자·후기를 채워 주세요.', out.length);
+      out.push({ title: '확인 필요 ' + (out.length + 1), desc: '입력이 부족해 소구점을 채우지 못했어요. 상품 정보를 더 넣어 주세요.', persona: '' });
     }
     return out.slice(0, 5);
   }
@@ -616,8 +708,25 @@
     return cut(t.replace(/\s*[—–]\s*.*$/, ''), 22);
   }
   function priceShort(p) {
-    if (!p.price) return '';
-    return String(p.price).split(' ~')[0];
+    if (!p || !p.price) return '';
+    var v = String(p.price).trim();
+    /* wonAuto가 만든 "4만 9,000원" 형태도 숫자로 되돌린다 */
+    var manM = v.match(/([0-9][0-9,]*)\s*만\s*(?:([0-9][0-9,]*)\s*)?원/);
+    if (manM) {
+      var total = Number(manM[1].replace(/,/g, '')) * 10000 + (manM[2] ? Number(manM[2].replace(/,/g, '')) : 0);
+      if (total >= 1000) return String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
+    }
+    var m = v.match(/([0-9][0-9,]{2,})\s*(만\s*원|원)/);
+    if (!m) return trimPunct(v.split(' ~')[0]).replace(/부터$/, '').trim();
+    var unit = m[2].replace(/\s/g, '');
+    var pre = v.slice(0, m.index);
+    var keep = /(월|개월)\s*$/.test(pre) ? pre.match(/(월|개월)\s*$/)[1] + ' ' : '';
+    return keep + m[1] + unit;
+  }
+  function priceFrom(p) {
+    var pr = priceShort(p);
+    if (!pr) return '';
+    return /부터|~/.test(String(p.price || '')) ? pr + '부터' : pr;
   }
   function benefitShort(p) {
     var b = (p.benefits || []).filter(function (x) { return x.length > 4 && !/찾지 못했/.test(x); })[0] || '';
@@ -630,38 +739,117 @@
     return cut(b, 22);
   }
 
+  /* 입력에 없는 기간·희소성 문구 / 숫자 찾기 (심사 체크용) */
+  var PERIOD_W = ['이번 주', '이번주', '이번 달', '이번달', '오늘까지', '내일까지', '모레까지', '주말까지', '월말', '연말', '마감 임박', '마감임박', '마감', '선착순', '한정판', '한정', '막바지', '디데이', 'D-', '당일', '오늘만', '내일만', '이번만'];
+  function factCheck(text, source) {
+    var t = String(text || ''), src = String(source || ''), out = [], seen = {};
+    PERIOD_W.forEach(function (w) {
+      if (t.indexOf(w) === -1 || src.indexOf(w) !== -1) return;
+      if (seen[w]) return;
+      seen[w] = 1;
+      out.push({ w: w, why: '입력한 내용에 없는 기간·희소성 문구예요. 실제 기간이 아니면 빼 주세요.' });
+    });
+    var flatSrc = src.replace(/,/g, '');
+    (t.match(/[0-9][0-9,]{1,}/g) || []).forEach(function (n) {
+      if (seen[n]) return;
+      seen[n] = 1;
+      var d = n.replace(/,/g, '');
+      if (flatSrc.indexOf(d) === -1) {
+        out.push({ w: n, why: '입력한 내용에서 확인되지 않는 숫자예요. 출처를 확인한 뒤 쓰세요.' });
+      }
+    });
+    return out;
+  }
+
+  /* 상세페이지 글에서 서비스 지역 찾기 (예: 서울·경기만 방문) */
+  var AREA_TOKENS = ['서울', '경기', '인천', '부산', '대구', '광주', '대전', '울산', '세종', '제주', '강원', '충북', '충남', '전북', '전남', '경북', '경남'];
+  function detectArea(p) {
+    if (!p) return '';
+    var src = [p.title, p.price, p.text, (p.forWhom || []).join(' '), (p.cautions || []).join(' '), (p.benefits || []).join(' '), (p.howTo || []).join(' ')].filter(Boolean).join(' ');
+    if (/서울[^.\n]{0,10}경기|경기[^.\n]{0,10}서울/.test(src)) return '서울·경기';
+    if (/(서울|경기|인천)\s*[·,/]\s*(서울|경기|인천)/.test(src)) {
+      var pair = src.match(/(서울|경기|인천)\s*[·,/]\s*(서울|경기|인천)/);
+      return pair[1] + '·' + pair[2];
+    }
+    for (var i = 0; i < AREA_TOKENS.length; i++) {
+      if (src.indexOf(AREA_TOKENS[i] + ' ') !== -1 || src.indexOf(AREA_TOKENS[i] + '만') !== -1 || src.indexOf(AREA_TOKENS[i] + '·') !== -1) return AREA_TOKENS[i];
+    }
+    return '';
+  }
+
   function carrotTitles(p, opts) {
     opts = opts || {};
     var s = shortOf(p);
     var pr = priceShort(p);
+    var prFrom = priceFrom(p);
     var bn = benefitShort(p);
-    var dong = opts.dong || '{사용자 동네}';
+    var dong = String(opts.dong || '').trim();
+    var area = String(opts.area || '').trim();
+    var usePrice = opts.includePrice !== false && !!pr;
     var out = [];
+
+    /* 30자 초과 방지: 뒤쪽 수식어를 줄여 30자 이내로 */
+    function fit(t) {
+      t = trimPunct(String(t || '').replace(/\s+/g, ' '));
+      if (t.length <= 30) return t;
+      var v = t.slice(0, 30).replace(/[\s,·]+$/, '');
+      var sp = v.lastIndexOf(' ');
+      if (sp > 8) v = v.slice(0, sp);
+      return trimPunct(v);
+    }
     function add(text, formula) {
-      var t = trimPunct(String(text || '').replace(/\s+/g, ' '));
-      if (!t || t.length < 6) return;
+      var t = fit(text);
+      if (!t || t.length < 6) return false;
       /* 같은 단어가 두 번 나오면 버림 ("타이어 렌탈 타이어 4본") */
       var words = t.replace(/[0-9,]/g, '').split(/\s+/).filter(function (w) { return w.length >= 2; });
       var seen = {};
       for (var wi = 0; wi < words.length; wi++) {
-        if (seen[words[wi]]) return;
+        if (seen[words[wi]]) return false;
         seen[words[wi]] = 1;
       }
-      for (var i = 0; i < out.length; i++) if (out[i].text === t) return;
+      for (var i = 0; i < out.length; i++) if (out[i].text === t) return false;
       out.push({ text: t, formula: formula, chars: t.length });
+      return true;
     }
-    if (pr) add(s + ' ' + pr + '부터', '가격형');
-    if (bn) add(s + ', ' + cut(bn, Math.max(8, 28 - s.length)), '혜택형');
-    add(dong + ' ' + s, '동네명형');
-    if (pr) add(dong + ' ' + s + ' ' + pr, '동네·가격형');
-    add(s + ', 이거 얼마인지 아세요?', '질문형');
-    if (bn) add(s + ' 이렇게까지 됩니다', '반전형');
-    add('이번 주까지 ' + s, '기간형');
-    if (bn) add(s + ' ' + cut(bn, Math.max(6, 24 - s.length)) + ' 챙기세요', '혜택·행동형');
-    add(s + ' 고민이면 3분만 보세요', '시간 약속형');
-    if (pr) add(s + ' ' + pr + '이면 충분합니다', '가격 안심형');
-    add(s + ' 비교하고 오세요', '비교형');
-    add(s + ' 처음이어도 괜찮습니다', '진입장벽형');
+
+    if (usePrice) {
+      add(s + ' ' + prFrom, '가격형');
+      add(prFrom + ' ' + s, '가격 먼저형');
+    }
+    if (bn && 30 - s.length - 2 >= 6) {
+      add(s + ', ' + cut(bn, 30 - s.length - 2), '혜택형');
+    }
+    if (bn && 30 - s.length - 1 >= 6) {
+      add(cut(bn, 30 - s.length - 1) + ' ' + s, '혜택 먼저형');
+    }
+    if (area) {
+      add(area + ' ' + s, '지역 조건형');
+      if (usePrice) add(area + ' ' + s + ' ' + pr, '지역·가격형');
+      if (bn) {
+        var areaBudget = 30 - area.length - 1 - s.length - 1;
+        if (areaBudget >= 6) add(area + ' ' + s + ' ' + cut(bn, areaBudget), '지역·혜택형');
+      }
+    }
+    if (dong) {
+      add(dong + ' ' + s, '동네명형');
+      if (usePrice) add(dong + ' ' + s + ' ' + pr, '동네·가격형');
+    }
+    add(s + ' 이거 얼마일까요?', '질문형');
+    add(s + ' 여기 있었네요', '반전형');
+    if (bn && 30 - s.length - 1 - 5 >= 6) add(s + ' ' + cut(bn, 30 - s.length - 6) + ' 챙기세요', '혜택·행동형');
+    add(s + ' 고민이면 잠깐만', '시간 약속형');
+    if (usePrice) add(s + ' ' + pr + '이면 충분해요', '가격 안심형');
+    add(s + ' 비교해 보세요', '비교형');
+    add(s + ' 처음이어도 괜찮아요', '진입장벽형');
+    add(s + ' 괜찮아요', '간단형');
+    add(s + ' 보세요', '짧은 행동형');
+    add(s + ' 어떤가요', '질문·짧은형');
+    add(s + ' 조건부터 보세요', '조건 확인형');
+    add(s + ' 지금 확인해 보세요', '행동 유도형');
+    add(s + ' 찾던 분들 보세요', '타깃형');
+    add(s + ' 확인하세요', '확인형');
+    add(s + ' 하나만 바꿔도 달라져요', '변화 강조형');
+    if (!dong && !area) add('우리 동네 ' + s, '동네 일반형');
     return out.slice(0, 10);
   }
 
@@ -1088,12 +1276,14 @@
     normalizeUrl: normalizeUrl, isLive: isLive, domainOf: domainOf,
     /* 읽기/분석 */
     readPage: readPage, analyze: analyze, bump: analyze,
+    platformOf: platformOf, categories: CATEGORY_MAP, categoryByKey: categoryByKey, setCategory: setCategory,
+    detectArea: detectArea, factCheck: factCheck,
     /* 보관함 */
     products: Products,
     /* 카피 */
     carrotTitles: carrotTitles, carouselPlan: carouselPlan, cafeDrafts: cafeDrafts, whoPhrase: whoPhrase,
     cheatSheet: cheatSheet, bannedCheck: bannedCheck, shortOf: shortOf,
-    benefitShort: benefitShort, priceShort: priceShort, shortTitle: shortTitle,
+    benefitShort: benefitShort, priceShort: priceShort, priceFrom: priceFrom, shortTitle: shortTitle,
     /* 그리기 */
     canvas: {
       roundRect: roundRect, wrap: wrapText, drawLines: drawLines, cover: coverDraw,
