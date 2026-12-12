@@ -514,6 +514,7 @@
       H.$('#dg-customcount', right).textContent = n + '자 / 30자' + (n > 30 ? ' — 30자를 넘으면 동네 이름이 “우리 동네”로 보여요' : '');
       st.picked = this.value || (st.titles[0] ? st.titles[0].text : p.title);
       updateFeed();
+      renderReview();
     });
 
     H.$('#dg-copyfinal', right).addEventListener('click', function () {
