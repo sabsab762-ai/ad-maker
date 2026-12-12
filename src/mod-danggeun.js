@@ -407,7 +407,7 @@
         '<div class="field"><label>제목에 가격 넣기</label><div class="seg" id="dg-useprice">' +
           '<button type="button" class="' + (st.includePrice && A.priceShort(p) ? 'on' : '') + '" data-useprice="1">넣기</button>' +
           '<button type="button" class="' + (!(st.includePrice && A.priceShort(p)) ? 'on' : '') + '" data-useprice="0">빼기</button>' +
-        '</div>' + (A.priceShort(p) ? '<p class="tip">가격: ' + esc(p.price) + ' → 제목에 “' + esc(A.priceShort(p)) + '”로 들어가요.</p>' : '<p class="tip">가격이 확인되지 않아 넣을 수 없어요.</p>') + '</div></div>' +
+        '</div>' + (A.priceShort(p) ? '<p class="tip">가격: ' + esc(p.price) + ' — 제목에는 “' + esc(A.priceShort(p)) + '”이 들어가요.</p>' : '<p class="tip">가격이 확인되지 않아 넣을 수 없어요.</p>') + '</div></div>' +
         '<div class="field"><label>버튼</label><div class="chiprow" id="dg-btns" style="margin-top:0">' +
           BUTTONS.map(function (b) { return '<button class="chip' + (st.button === b ? ' on' : '') + '" type="button" data-btn="' + b + '">' + b + '</button>'; }).join('') +
         '</div></div>' +
@@ -615,6 +615,7 @@
     renderCreativeGrid();
     updateFeed();
     renderReview();
+    renderSetting();
     if (els.right) {
       var c = H.$('#dg-ccount', els.right);
       if (c) c.textContent = st.creatives.length;

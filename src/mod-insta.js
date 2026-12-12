@@ -735,7 +735,7 @@
     H.$('#in-btitle', left).addEventListener('input', function () { st.blogTitle = this.value; });
     H.$('#in-bbody', left).addEventListener('input', function () { st.blogBody = this.value; });
     H.$('#in-sit', left).addEventListener('input', function () { st.situation = this.value; });
-    H.$('#in-handle', left).addEventListener('input', function () { st.handle = this.value; scheduleRedraw(); });
+    H.$('#in-handle', left).addEventListener('input', function () { st.handle = this.value; renderCaption(); scheduleRedraw(); });
     H.$('#in-price', left).addEventListener('input', function () { st.price = this.value; scheduleRedraw(); });
     H.$('#in-area', left).addEventListener('input', function () { st.area = this.value; scheduleRedraw(); });
     H.$('#in-load', left).addEventListener('change', function () {

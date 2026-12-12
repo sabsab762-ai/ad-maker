@@ -552,6 +552,7 @@
     p.howTo = p.howTo || [];
     p.cautions = p.cautions || [];
     p.keywords = p.keywords || [];
+    if (p.warnings) p.warnings = p.warnings.filter(function (w) { return String(w).indexOf('분류') === -1; });
     p.personas = personasOf(p);
     p.points = pointsOf(p);
     return p;

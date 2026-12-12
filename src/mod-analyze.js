@@ -355,7 +355,7 @@
       A.products.save(p);
       state.product = A.products.get(p.id) || p;
       detailView(root);
-      App.toast('분류를 “' + p.category + '”로 바꾸고 고객·소구점을 다시 만들었어요.');
+      App.toast('분류를 바꾸고 고객·소구점을 다시 만들었어요.');
     });
     H.$('#an-del', root).addEventListener('click', function () {
       if (!window.confirm('“' + p.title + '” 분석을 보관함에서 지울까요?')) return;
