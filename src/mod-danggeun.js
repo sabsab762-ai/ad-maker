@@ -5,7 +5,7 @@
   'use strict';
   var H = App.helpers, S = App.store, esc = App.esc, A = App.ads;
 
-  var BUTTONS = ['바로가기', '문의하기', '구매하기', '신청하기'];
+  var BUTTONS = ['바로가기', '문의하기', '구매하기', '신청하기', '예약하기'];
   var BUDGETS = [5000, 10000, 20000];
   var DISCLOSURE = '#광고 이 글은 제휴(어필리에이트) 활동의 일환으로, 링크를 통해 가입·구매하시면 작성자에게 소정의 수수료가 지급될 수 있습니다.';
 
@@ -14,6 +14,7 @@
     titles: [],
     picked: '',
     custom: '',
+    customBen: '',
     creatives: [],
     photos: [],
     adType: 'display',
@@ -29,7 +30,7 @@
   };
 
   function reset() {
-    st.product = null; st.titles = []; st.picked = ''; st.custom = '';
+    st.product = null; st.titles = []; st.picked = ''; st.custom = ''; st.customBen = '';
     st.creatives = []; st.photos = []; st.busy = false; st.phase = 'input';
     st.area = ''; st.includePrice = true;
   }
@@ -74,7 +75,7 @@
     var variant = opt.variant || 'carrot';
     var title = opt.title || p.title;
     var price = cardPrice(p.price);
-    var ben = (p.benefits || []).filter(function (b) { return !/찾지 못했/.test(b); })[0] || '';
+    var ben = (st.customBen || '').trim() || (p.benefits || []).filter(function (b) { return !/찾지 못했/.test(b); })[0] || '';
     ben = A.trimPunct(ben).replace(/^[·・\-]\s*/, '');
     var photo = opt.photo || null;
     var dong = (st.dong || '').trim();
@@ -369,6 +370,7 @@
     st.titles = A.carrotTitles(st.product, titleOpts());
     st.picked = st.titles.length ? st.titles[0].text : st.product.title;
     st.custom = '';
+    st.customBen = '';
     renderSetup(box, via);
     renderResult(box);
     regenerate();
@@ -398,7 +400,7 @@
           BUDGETS.map(function (b) { return '<option value="' + b + '"' + (st.budget === b ? ' selected' : '') + '>' + A.won(b) + '원</option>'; }).join('') +
         '</select></div>' +
         '<div class="field"><label for="dg-days">기간</label><select id="dg-days">' +
-          [2, 3, 7, 14, 30].map(function (d) { return '<option value="' + d + '"' + (st.days === d ? ' selected' : '') + '>' + d + '일</option>'; }).join('') +
+          [2, 3, 5, 7, 14, 30].map(function (d) { return '<option value="' + d + '"' + (st.days === d ? ' selected' : '') + '>' + d + '일</option>'; }).join('') +
         '</select></div></div>' +
         '<div class="row2"><div class="field"><label for="dg-landing">랜딩</label><select id="dg-landing">' +
           '<option value="profile"' + (st.landing === 'profile' ? ' selected' : '') + '>비즈프로필</option>' +
@@ -486,6 +488,8 @@
         '<div class="field" style="margin-top:12px"><label for="dg-custom">고른 제목 고치기</label>' +
           '<input id="dg-custom" type="text" maxlength="60" placeholder="제목을 직접 다듬어 보세요">' +
           '<p class="tip" id="dg-customcount">0자 / 30자</p></div>' +
+        '<div class="field" style="margin-top:12px"><label for="dg-customben">대표 혜택·소개 문구 고치기</label>' +
+          '<input id="dg-customben" type="text" maxlength="60" placeholder="이미지 아래에 들어갈 혜택·소개 문구"></div>' +
         '<div class="actions"><button class="btn btn-primary" type="button" id="dg-copyfinal">고른 제목 복사하기</button>' +
         '<button class="btn btn-soft" type="button" id="dg-regen">제목 다시 뽑기</button></div>' +
       '</section>' +
@@ -515,6 +519,15 @@
       st.picked = this.value || (st.titles[0] ? st.titles[0].text : p.title);
       updateFeed();
       renderReview();
+      clearTimeout(titleTimer);
+      titleTimer = setTimeout(function () { regenerate(); }, 300);
+    });
+    var cben = H.$('#dg-customben', right);
+    cben.value = st.customBen || '';
+    cben.addEventListener('input', function () {
+      st.customBen = this.value;
+      clearTimeout(titleTimer);
+      titleTimer = setTimeout(function () { regenerate(); }, 300);
     });
 
     H.$('#dg-copyfinal', right).addEventListener('click', function () {
@@ -606,7 +619,7 @@
     var variants = ['carrot', 'dark', 'photo', 'clean', 'carrot'];
     st.creatives = [];
     for (var i = 0; i < 5; i++) {
-      var t = st.titles[i] ? st.titles[i].text : p.title;
+      var t = (st.custom || '').trim() || (st.titles[i] ? st.titles[i].text : p.title);
       var v = variants[i];
       var photo = st.photos.length ? st.photos[i % st.photos.length] : null;
       if (v === 'photo' && !photo) v = i % 2 ? 'clean' : 'dark';
@@ -661,7 +674,9 @@
     var box = H.$('#dg-review', right);
     if (!box || !st.product) return;
     var p = st.product;
-    var text = [currentTitle()].concat(p.benefits || []).join(' ');
+    var bens = (p.benefits || []).slice();
+    if ((st.customBen || '').trim()) bens.unshift(st.customBen.trim());
+    var text = [currentTitle()].concat(bens).join(' ');
     var found = A.bannedCheck(text);
     var facts = A.factCheck(text, productSource(p));
     var over = currentTitle().length > 30;
