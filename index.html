@@ -4700,7 +4700,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     var C = A.canvas;
     var variant = opt.variant || 'carrot';
     var title = opt.title || p.title;
-    var price = cardPrice(p.price);
+    var price = st.includePrice ? cardPrice(p.price) : '';
     var ben = (st.customBen || '').trim() || (p.benefits || []).filter(function (b) { return !/찾지 못했/.test(b); })[0] || '';
     ben = A.trimPunct(ben).replace(/^[·・\-]\s*/, '');
     var photo = opt.photo || null;
@@ -5282,7 +5282,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     var p = st.product;
     var img = st.creatives.length ? st.creatives[0].canvas.toDataURL('image/png') : '';
     var t = currentTitle();
-    var priceLabel = p.price ? p.price : (p.benefits[0] ? A.cut(p.benefits[0], 22) : '조건 확인');
+    var priceLabel = (st.customBen || '').trim() ? A.cut(st.customBen.trim(), 24) : (p.price ? p.price : (p.benefits[0] ? A.cut(p.benefits[0], 22) : '조건 확인'));
     box.innerHTML = '<div class="dgphone">' +
       '<div class="rho"><i>🥕</i><span>당근</span><span style="margin-left:auto;color:#9C9CA8;font-weight:700">' + esc(st.dong || '내 동네') + '</span></div>' +
       '<div class="ph">' + (img ? '<img src="' + img + '" alt="광고 이미지">' : '<div class="non">소재 이미지가 여기에 나옵니다</div>') + '</div>' +
