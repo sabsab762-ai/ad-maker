@@ -1,8 +1,7 @@
 # 광고 만들기 · 통합 대시보드
 
 광고 소재를 만드는 13가지 "자판기"를 한 화면에 모은 정적 웹앱입니다.
-설치·로그인·서버 없이 브라우저에서 바로 동작하며, 입력한 내용은 서버로 전송되지 않고
-사용 중인 브라우저(localStorage)에만 저장됩니다.
+설치·로그인 없이 브라우저에서 실행됩니다. 본문과 로컬 소재는 브라우저 내부에서 처리하며, 공개 URL 조회 시 별도 동의를 받아 외부 공개 리더에게 해당 주소를 전송합니다. 보관함 등 일부 데이터만 localStorage에 저장됩니다.
 
 **라이브:** https://sabsab762-ai.github.io/ad-maker/
 
@@ -73,3 +72,12 @@ src/data-lotto.js # 로또 최근 104회 당첨 데이터
 src/mod-*.js      # 자판기 모듈 13종
 build.py          # src → index.html 조립
 ```
+
+## 광고 사실·개인정보·출력 회귀 검사 (로컬)
+
+`python build.py` 후 `node --check .build-app.js`를 실행합니다.
+Python Playwright 및 Chromium 설치 환경에서 `python tests/regression_browser.py`를 실행하면
+판매가/배송비/부정문/조건부 할인, 기존 보관 자료 호환성, 외부 주소 조회 동의·차단,
+카페 광고관계 복사 제한 및 상세페이지 CTA를 합성 데이터로 검사합니다.
+필요하면 `CHROMIUM_EXECUTABLE=/path/to/chromium`을 지정합니다.
+모든 외부 요청은 차단 또는 가상 응답으로 처리되며 광고 게시·구매·실제 외부 서비스 전송은 없습니다.

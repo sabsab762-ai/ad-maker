@@ -251,7 +251,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .dp .rv{background:#FAFAFC;border-radius:12px;padding:12px;font-size:12px;line-height:1.7;color:#3A3A44;margin-top:9px}
 .dp .rv b{display:block;font-size:11px;color:var(--violet-d);margin-bottom:4px}
 .dp .cta{position:sticky;bottom:0;padding:12px 16px 14px;background:#fff;border-top:1px solid #F0F0F5}
-.dp .cta button,.dp .cta div{display:block;width:100%;height:44px;border:0;border-radius:11px;background:var(--violet);color:#fff;font-size:13.5px;font-weight:800;text-align:center;line-height:44px}
+.dp .cta button,.dp .cta div,.dp .cta a{display:block;text-decoration:none;width:100%;height:44px;border:0;border-radius:11px;background:var(--violet);color:#fff;font-size:13.5px;font-weight:800;text-align:center;line-height:44px}
 .dp .foot{padding:14px 20px 24px;font-size:10.5px;line-height:1.7;color:#9A9AA6}
 
 /* ---------- modal / toast / fab ---------- */
@@ -692,7 +692,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 
     app.innerHTML = '<div class="wrap">' +
       '<div class="hello"><h1>환영합니다, 운영 관리자님</h1>' +
-      '<p>광고 소재 만들기 ' + App.modules.length + '종 자판기 — 필요한 카드를 누르면 바로 시작합니다. 작업 내용은 이 브라우저에 자동 저장돼요.</p></div>' +
+      '<p>광고 소재 만들기 ' + App.modules.length + '종 자판기 — 필요한 카드를 누르면 바로 시작합니다. 일부 보관함·설정만 이 브라우저에 저장돼요. 생성한 결과물은 별도로 내려받으세요.</p></div>' +
       playBlock +
       '<div class="grid">' + cards + '</div>' +
       '</div>';
@@ -777,10 +777,10 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     }).join('');
     openModal('<button class="x" type="button" data-close>✕</button>' +
       '<h3>이 기능 도움말</h3>' +
-      '<p style="margin-top:8px">모든 기능은 이 브라우저 안에서만 동작하고, 입력한 내용은 서버로 보내지 않습니다. 아래 ' + App.modules.length + '개 자판기를 눌러 바로 쓸 수 있어요.</p>' +
+      '<p style="margin-top:8px">본문·로컬 소재 편집은 이 브라우저 안에서 동작합니다. 공개 URL 읽기는 동의 후 URL을 외부 공개 리더에 보냅니다. 비밀 링크는 넣지 마세요. 아래 ' + App.modules.length + '개 자판기를 눌러 바로 쓸 수 있어요.</p>' +
       '<h4>' + App.modules.length + '개 자판기</h4><ul>' + list + '</ul>' +
       '<h4>기억해 두세요</h4><ul>' +
-      '<li>작업 내용은 <b>이 브라우저(localStorage)</b>에 자동 저장됩니다. 브라우저 기록을 지우면 함께 사라지니, 중요하면 상단 <b>데이터 백업</b>으로 JSON을 받아 두세요.</li>' +
+      '<li>보관함 등 일부 데이터만 <b>이 브라우저(localStorage)</b>에 저장됩니다. 결과물은 별도로 내려받으세요. 브라우저 기록을 지우면 함께 사라지니, 중요하면 상단 <b>데이터 백업</b>으로 JSON을 받아 두세요.</li>' +
       '<li>인스타 카드·상세페이지처럼 파일로 내려받는 기능은 버튼을 누르면 바로 다운로드 폴더에 저장됩니다.</li>' +
       '<li>AI 영상은 실제 영상 파일을 렌더링하지 않습니다. 촬영·생성에 바로 쓸 수 있는 <b>대본·프롬프트·스토리보드</b>를 만들어 줍니다.</li>' +
       '<li>사이트 분석·당근·컨닝페이퍼는 상세페이지 주소를 <b>공개 리더 3경로</b>로 읽어 옵니다. 로그인·봇 차단이 강한 사이트는 본문 붙여넣기나 캡처 이미지로 이어서 분석하세요.</li>' +
@@ -1004,6 +1004,18 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
   function readPage(url, onStep) {
     var u = normalizeUrl(url);
     if (!u) return Promise.reject(new Error('주소 형식이 아니에요. https:// 로 시작하는 상세페이지 주소를 넣어 주세요.'));
+    var parsed;
+    try { parsed = new URL(u); } catch(e) { return Promise.reject(new Error('올바른 공개 웹 주소를 입력해 주세요.')); }
+    var host = parsed.hostname.toLowerCase();
+    var privateHost = !host.includes('.') || /^(?:[0-9]+\.){3}[0-9]+$/.test(host) || /^\[/.test(host) || /\.(?:local|internal|localhost)$/.test(host);
+    var sensitive = false;
+    parsed.searchParams.forEach(function(v,k){if(/(?:token|password|passwd|secret|auth|signature|credential|session|access.?key|api.?key|^key$|^sig$|^k$|^code$|^email$)/i.test(k)) sensitive=true;});
+    if (privateHost || parsed.username || parsed.password || sensitive || parsed.hash) {
+      return Promise.reject(new Error('비공개 주소·인증 정보·민감한 URL은 외부 리더에 보내지 않습니다. 본문을 직접 붙여넣어 주세요.'));
+    }
+    if (!window.confirm('이 주소 전체를 공개 외부 리더(r.jina.ai, allorigins.win, cors.lol)에 순차 전송하여 페이지를 읽습니다. 민감한 정보가 없는 공개 링크인지 확인하세요. 취소하면 전송하지 않고 본문 직접 붙여넣기를 이용할 수 있습니다. 계속할까요?')) {
+      return Promise.reject(new Error('외부 리더 전송을 취소했습니다. 본문 직접 붙여넣기를 이용해 주세요.'));
+    }
     var tries = [];
     var idx = 0;
     function step(s) { if (typeof onStep === 'function') { try { onStep(s); } catch (e) {} } }
@@ -1162,20 +1174,46 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, n || 12);
   }
 
-  function pricesOf(text) {
-    var re = /([0-9][0-9,]{2,})\s*(원|만원|원부터|원~)/g, m, list = [], seen = {};
-    var src = String(text || '');
-    while ((m = re.exec(src))) {
-      var raw = m[1].replace(/,/g, '');
-      var val = Number(raw) * (m[2].indexOf('만원') === 0 ? 10000 : 1);
-      if (!val || val < 100) continue;
-      if (val > 200000000) continue;
-      if (seen[val]) continue;
-      seen[val] = 1;
-      list.push(val);
+  // Conservative public-page extraction. Ambiguous totals are never promoted as sale prices.
+  var OFFER_NEG = /(?:제공|적용|가능|지원|증정|할인|무료|포함|대상)[^.!?]{0,35}(?:않|아니|없|불가|제외|중단|종료|미제공|미적용)|(?:불가|제외|제한|미제공|미적용|유효기간\s*종료|마감|끝났|별도\s*(?:신청|부과))/;
+  function negativeOffer(s) { return OFFER_NEG.test(String(s || '')); }
+  function amounts(s) {
+    var re = /([0-9][0-9,]*)\s*(?:만\s*([0-9][0-9,]*)?\s*)?원/g, m, found = [];
+    while ((m = re.exec(s))) {
+      var val = Number(m[1].replace(/,/g, ''));
+      if (/만/.test(m[0])) val = val * 10000 + (m[2] ? Number(m[2].replace(/,/g, '')) : 0);
+      if (val >= 100 && val <= 200000000) found.push({v: val, at:m.index});
     }
-    list.sort(function (a, b) { return a - b; });
-    return list;
+    return found;
+  }
+  function pricesOf(text) {
+    var src = String(text || '').replace(/https?:\/\/\S+/g, ' ');
+    var candidates = [], generic = [], lines = src.split(/[\n.!?。]+/).map(function(x){return x.trim();}).filter(Boolean);
+    var sale = /(?:판매가|할인가|특가|결제가|상품\s*가격|제품\s*가격|이용료|월\s*요금|가격(?:은|이|:|\s))/;
+    var fee = /배송비|배송료|설치비|등록비|보증금|위약금|환불액|수수료|사은품|상품권|쿠폰|할인액|적립|증정|절약|정가|소비자가|정상가|원가|추가\s*비용|추가금/;
+    lines.forEach(function(line){
+      if (negativeOffer(line) || /제휴\s*카드|카드\s*적용|쿠폰\s*적용|회원가|조건부|특정\s*대상|이상\s*구매|신규\s*고객|선착순|적용\s*시|구매\s*시/.test(line)) return;
+      var found = amounts(line);
+      if (!found.length) return;
+      // If a line mixes delivery, list price or extras with selling cost, leave it for manual confirmation
+      // rather than infer from the order of numbers. Isolated explicit selling-price lines remain valid.
+      if (fee.test(line)) return;
+      var range = found.length === 2 && /[~～–]|부터\s*[^\n]*까지/.test(line);
+      if (found.length > 1 && !range) return;
+      var record = {min:found[0].v, max:range ? found[1].v : found[0].v, from:/원\s*부터/.test(line),
+        monthly:/월\s*(?:요금|렌탈료)?\s*[:：]?\s*[0-9]|매월/.test(line), source:line};
+      if (record.max < record.min) return;
+      if (sale.test(line)) candidates.push(record);
+      else if (/^(?:월\s*)?[0-9][0-9,]*\s*(?:만\s*[0-9,]*\s*)?원(?:부터)?\s*$/.test(line)) generic.push(record);
+    });
+    var selected = candidates.length ? candidates : generic;
+    if (!selected.length) return null;
+    var r = selected[0];
+    if (selected.some(function(x){return x.min!==r.min || x.max!==r.max || x.monthly!==r.monthly;})) return null;
+    return r;
+  }
+  function verifiedBenefit(s) {
+    return s && !negativeOffer(s) && !/배송비|배송료|반품|교환|환불|할인액|정가|정상가|판매가|가격\s*[:：]|찾지 못했|확인 필요|조건|한정|이상|경우|최대|최초|신규|회원|구매\s*시|이용\s*시|적용\s*시|제휴\s*카드/.test(s);
   }
 
   function shortTitle(title, fallback) {
@@ -1203,14 +1241,15 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     }
     var titleKey = title.replace(/\s/g, '').slice(0, 8);
 
-    var prices = pricesOf(text);
-    var minP = prices.length ? prices[0] : 0;
-    var maxP = prices.length ? prices[prices.length - 1] : 0;
+    var priceInfo = pricesOf(text);
+    var minP = priceInfo ? priceInfo.min : 0;
+    var maxP = priceInfo ? priceInfo.max : 0;
 
     var discount = '';
-    var mDisc = text.match(/([0-9]{1,3})\s*%\s*(할인|세일|off|OFF)/);
+    var positive = sents.filter(verifiedBenefit);
+    var mDisc = positive.join('\n').match(/([0-9]{1,3})\s*%\s*(할인|세일|off|OFF)/);
     if (mDisc) discount = mDisc[1] + '% 할인';
-    else if (/무료배송/.test(text)) discount = '무료배송';
+    else if (positive.some(function(x){ return /무료\s*배송/.test(x) && !/조건|이상|한정|경우|부터/.test(x); })) discount = '무료배송';
 
     /* --- 혜택 문장 정리 --- */
     var CAUTION_W = ['불가', '어렵', '제외', '유의', '제한', '주의', '별도 상담'];
@@ -1235,10 +1274,10 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       }
       return v;
     }
-    var benefitSents = pickSent(sents, ['무료', '할인', '증정', '사은품', '쿠폰', '적립', '면제', '지원', '혜택', '개월', '만원', '원', '서비스', '체험'], 10, ['배송비', '반품', '교환', '환불 규정']);
+    var benefitSents = pickSent(positive, ['무료', '할인', '증정', '사은품', '쿠폰', '적립', '면제', '지원', '혜택', '서비스', '체험'], 10);
     var benefitLines = [];
     benefitSents.forEach(function (s) {
-      if (isTitleLike(s)) return;
+      if (isTitleLike(s) || /조건|한정|이상|경우|제외|부터|최대|최초|신규|회원|구매 시|구매시|이용 시|이용시/.test(s)) return;
       var v = cleanBenefit(s);
       if (v.length < 6) return;
       for (var i = 0; i < benefitLines.length; i++) {
@@ -1248,11 +1287,11 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       }
       benefitLines.push(v);
     });
-    if (!benefitLines.length) benefitLines = ['혜택 정보를 페이지에서 찾지 못했어요. 직접 입력해 주세요.'];
+
 
     var forWhomSents = pickSent(sents, ['대상', '자격', '누구나', '만 1', '만 2', '세 이상', '직장인', '주부', '학생', '사장', '소상공인', '운전자', '가구', '가정'], 4);
     var howSents = pickSent(sents, ['신청', '예약', '전화', '방문', '가입', '클릭', '구매', '주문', '신청서'], 5, CAUTION_W).filter(function (s) { return has(s, ['신청', '예약', '전화', '방문', '가입', '클릭', '구매', '주문', '링크']); });
-    var cautionSents = pickSent(sents, ['주의', '제외', '불가', '제한', '유의', '조건', '별도', '경우', '어려'], 5);
+    var cautionSents = sents.filter(function(x){return negativeOffer(x) || /주의|제외|불가|제한|유의|조건|별도|경우|어려|배송비|배송료|추가금|한정|최대/.test(x);}).slice(0, 5);
 
     var cat = categoryOf(title + ' ' + low, { kind: opts.kind || 'auto', platform: platformOf(domain) });
     var plat = platformOf(domain);
@@ -1267,9 +1306,10 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     }
     var kws = keywordsOf(title + ' ' + sents.join(' '), 12);
     var priceLabel = '';
-    if (minP && maxP && minP !== maxP) priceLabel = wonAuto(minP) + ' ~ ' + wonAuto(maxP);
-    else if (minP) priceLabel = wonAuto(minP);
-    else if (/무료/.test(text)) priceLabel = '무료';
+    if (minP && maxP && minP !== maxP) priceLabel = won(minP) + '원 ~ ' + won(maxP) + '원';
+    else if (minP) priceLabel = won(minP) + '원' + (priceInfo.from ? '부터' : '');
+    if (priceLabel && priceInfo.monthly) priceLabel = '월 ' + priceLabel;
+    if (!priceLabel && positive.some(function(x){return /(?:상품 가격|판매가|이용료|이용\s*요금)\s*[:：은이]?\s*무료/.test(x) && !/조건|한정|경우|이상/.test(x);})) priceLabel = '무료';
 
     var product = {
       id: opts.id || H.uid('p'),
@@ -1290,6 +1330,8 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       price: priceLabel,
       priceMin: minP,
       priceMax: maxP,
+      priceSource: priceInfo ? priceInfo.source : '',
+      factSchema: 2,
       discount: discount,
       benefits: benefitLines.slice(0, 6),
       forWhom: forWhomSents.slice(0, 3),
@@ -1415,9 +1457,9 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     if (p.price) add(p.price + ' 기준으로 비교', '가격을 먼저 궁금해하는 사람에게 가장 빠른 훅이 됩니다. 조건(기간·약정·설치비)을 함께 적어야 심사에서 문제가 없습니다.', 1);
     b.slice(0, 3).forEach(function (s, i) { add(s, '페이지에 적힌 혜택 문장을 그대로 살려 소재 첫 줄에 씁니다. 출처 문장을 확인한 뒤 숫자만 바꿔 쓰세요.', i); });
     if (p.forWhom[0]) add('누가 신청할 수 있는지 먼저 보여주기', p.forWhom[0], 0);
-    if (p.howTo[0]) add('신청 방법이 간단하다는 점', p.howTo[0], 2);
+    if (p.howTo[0]) add('신청 방법 확인하기', p.howTo[0], 2);
     if (p.discount) add(p.discount + ' 안내', '할인·무료 조건은 종료일과 함께 적어야 합니다.', 1);
-    if (p.category === '렌탈·타이어') add('교체 후 관리까지 포함', '렌탈은 "바꾸고 끝"이 아니라 점검·보관이 붙는다는 점이 결정 요인입니다.', 2);
+    if (p.category === '렌탈·타이어') add('교체 후 관리 포함 여부', '점검·보관 포함 여부를 실제 조건에서 확인하세요.', 2);
     if (p.category === '콘텐츠·미디어') add('영상에서 본 내용을 한눈에 정리', '콘텐츠 광고는 상품 가격보다 "무엇을 알려주는 영상인지"가 먼저 보여야 합니다. 영상 제목·썸네일과 같은 말로 소재를 맞추세요.', 0);
     if (out.length < 5 && p.keywords.length) {
       p.keywords.slice(0, 5).forEach(function (k) { if (out.length < 5) add(k + ' 키워드로 검색 잡기', '손님이 실제로 검색할 단어(' + k + ')를 제목·소개문구에 자연스럽게 넣습니다.', out.length); });
@@ -1450,11 +1492,11 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     f.push({
       k: 'price', label: '가격과 혜택', hint: '비용, 무료 여부, 제공하는 혜택',
       value: (p.price ? p.price + (p.discount ? ' · ' + p.discount : '') : '확인 필요') + (p.benefits.length ? ' — ' + p.benefits.slice(0, 3).join(' / ') : ''),
-      source: src(p.benefits), badge: p.benefits.length ? '페이지에서 추출' : '확인 필요'
+      source: [p.priceSource, src(p.benefits)].filter(Boolean).join(' / '), badge: p.priceSource || p.benefits.length ? '페이지에서 추출' : '확인 필요'
     });
     f.push({
       k: 'how', label: '신청은 어떻게 하나요?', hint: '고객이 신청을 마치기까지의 순서',
-      value: p.howTo.length ? p.howTo.join(' → ') : '이름과 연락처를 남기면 담당자가 연락',
+      value: p.howTo.length ? p.howTo.join(' → ') : '확인 필요',
       source: src(p.howTo), badge: p.howTo.length ? '페이지에서 추출' : '확인 필요'
     });
     f.push({
@@ -1475,21 +1517,31 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
   var Products = {
     list: function () {
       var v = S.get('products', null);
-      return Array.isArray(v) ? v : [];
+      if (!Array.isArray(v)) return [];
+      return v.map(function(p){
+        if (!p || p.factSchema === 2) return p;
+        var fresh = analyze({text:p.text || '',rawTitle:p.title,url:p.url,via:p.via,id:p.id,kind:p.inputKind,createdAt:p.createdAt});
+        var safe = Object.assign({},p,{price:fresh.price,priceMin:fresh.priceMin,priceMax:fresh.priceMax,priceSource:fresh.priceSource,discount:fresh.discount,benefits:fresh.benefits,cautions:fresh.cautions});
+        safe.warnings = (p.warnings || []).concat(['이전 버전 보관 상품: 가격·혜택을 원문으로 다시 점검했습니다. 직접 수정한 조건은 재확인 후 저장하세요.']);
+        safe.personas=personasOf(safe); safe.points=pointsOf(safe); safe.fields=fieldsOf(safe);
+        return safe;
+      }).filter(Boolean);
     },
     save: function (p) {
       if (!p || !p.title) return null;
-      var list = Products.list();
+      var rawList=S.get('products', []);
+      var list=Array.isArray(rawList) ? rawList : [];
       var item = p;
       var found = -1;
       for (var i = 0; i < list.length; i++) {
         if ((p.id && list[i].id === p.id) || (p.url && list[i].url === p.url && p.url)) { found = i; break; }
       }
       item.savedAt = H.nowStamp();
+      item.factSchema = 2;
       if (found >= 0) { item.id = list[found].id; list[found] = item; }
       else { item.id = item.id || H.uid('p'); list.unshift(item); }
-      S.set('products', list.slice(0, 40));
-      return item;
+      if (list.length > 40) { App.toast('보관함 40개 한도입니다. 기존 항목을 먼저 정리해 주세요.'); return null; }
+      return S.set('products', list) ? item : null;
     },
     get: function (id) {
       var list = Products.list();
@@ -1497,7 +1549,8 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       return null;
     },
     remove: function (id) {
-      S.set('products', Products.list().filter(function (x) { return x.id !== id; }));
+      var raw=S.get('products', []);
+      S.set('products', (Array.isArray(raw)?raw:[]).filter(function (x) { return x.id !== id; }));
     },
     latest: function () { var l = Products.list(); return l.length ? l[0] : null; },
     options: function (selectedId, emptyLabel) {
@@ -1546,32 +1599,34 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
      5. 카피 엔진 — 당근 제목
      =================================================================== */
   function shortOf(p) {
-    var t = shortTitle(p.title, '상품');
-    return cut(t.replace(/\s*[—–]\s*.*$/, ''), 22);
+    var t = shortTitle(p.title, '상품').replace(/\s*(?:판매가|할인가|상품\s*가격|가격|월)\s*[:：]?\s*[0-9][0-9,]*\s*(?:만\s*[0-9,]*\s*)?원(?:부터)?[^\n]*$/, '').trim();
+    return cut(t.replace(/\s*[—–]\s*.*$/, '') || '상품', 22);
   }
   function priceShort(p) {
     if (!p || !p.price) return '';
     var v = String(p.price).trim();
+    if (/~|～|–/.test(v)) return v;
+    var suffix=/부터/.test(v)?'부터':'';
     /* wonAuto가 만든 "4만 9,000원" 형태도 숫자로 되돌린다 */
     var manM = v.match(/([0-9][0-9,]*)\s*만\s*(?:([0-9][0-9,]*)\s*)?원/);
     if (manM) {
       var total = Number(manM[1].replace(/,/g, '')) * 10000 + (manM[2] ? Number(manM[2].replace(/,/g, '')) : 0);
-      if (total >= 1000) return String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
+      if (total >= 1000) return (/^월\s*/.test(v)?'월 ':'') + String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원' + suffix;
     }
     var m = v.match(/([0-9][0-9,]{2,})\s*(만\s*원|원)/);
-    if (!m) return trimPunct(v.split(' ~')[0]).replace(/부터$/, '').trim();
+    if (!m) return trimPunct(v.split(' ~')[0]).trim();
     var unit = m[2].replace(/\s/g, '');
     var pre = v.slice(0, m.index);
     var keep = /(월|개월)\s*$/.test(pre) ? pre.match(/(월|개월)\s*$/)[1] + ' ' : '';
-    return keep + m[1] + unit;
+    return keep + m[1] + unit + suffix;
   }
   function priceFrom(p) {
     var pr = priceShort(p);
     if (!pr) return '';
-    return /부터|~/.test(String(p.price || '')) ? pr + '부터' : pr;
+    return /부터/.test(String(p.price || '')) && !/부터$/.test(pr) ? pr + '부터' : pr;
   }
   function benefitShort(p) {
-    var b = (p.benefits || []).filter(function (x) { return x.length > 4 && !/찾지 못했/.test(x); })[0] || '';
+    var b = (p.benefits || []).filter(function (x) { return x.length > 4 && verifiedBenefit(x); })[0] || '';
     b = trimPunct(b).replace(/^[·・\-]\s*/, '');
     var s = shortOf(p);
     if (s && b.indexOf(s) === 0) b = trimPunct(b.slice(s.length).replace(/^[,\-–—:]\s*/, ''));
@@ -1680,7 +1735,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     add(s + ' 여기 있었네요', '반전형');
     if (bn && 30 - s.length - 1 - 5 >= 6) add(s + ' ' + cut(bn, 30 - s.length - 6) + ' 챙기세요', '혜택·행동형');
     add(s + ' 고민이면 잠깐만', '시간 약속형');
-    if (usePrice) add(s + ' ' + pr + '이면 충분해요', '가격 안심형');
+    if (usePrice) add(s + ' 가격 조건 확인', '가격 확인형');
     add(s + ' 비교해 보세요', '비교형');
     add(s + ' 처음이어도 괜찮아요', '진입장벽형');
     add(s + ' 괜찮아요', '간단형');
@@ -1690,7 +1745,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     add(s + ' 지금 확인해 보세요', '행동 유도형');
     add(s + ' 찾던 분들 보세요', '타깃형');
     add(s + ' 확인하세요', '확인형');
-    add(s + ' 하나만 바꿔도 달라져요', '변화 강조형');
+    add(s + ' 선택 기준 살펴보기', '조건 안내형');
     if (!dong && !area) add('우리 동네 ' + s, '동네 일반형');
     return out.slice(0, 10);
   }
@@ -1769,174 +1824,36 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 
   function cafeDrafts(p, opts) {
     opts = opts || {};
-    var purpose = opts.purpose || 'intro'; /* intro | ask */
+    var purpose = opts.purpose || 'intro';
     var persona = opts.persona || (p.personas[0] || { name: '동네 이웃', desc: '' });
-    var cafe = opts.cafeName || '동네 카페';
-    var nick = opts.nick || '오늘도담음';
-    var deadline = opts.deadline || '';
-    var quota = opts.quota || '';
-    var extra = trimPunct(opts.extra || '');
-    var link = isLive(p.url) ? p.url : '(링크 자리 — 카페 규정에 맞게 넣어 주세요)';
-    var priceTxt = p.price || '가격은 조건에 따라 다름';
-    var ben = (p.benefits || []).filter(function (b) { return !/찾지 못했/.test(b); });
-    var b1 = ben[0] || '혜택은 페이지에서 확인';
-    var b2 = ben[1] || '';
-    var b3 = ben[2] || '';
+    var nick = opts.nick || '작성자';
     var name = shortOf(p);
-    var who = persona.name;
-    var cond = [];
-    if (deadline) cond.push(deadline);
-    if (quota) cond.push(quota);
-
-    function condLine() {
-      if (!cond.length) return '';
-      if (deadline && quota) return '\n이번에는 ' + deadline + '이고, ' + quota + '예요.';
-      return '\n이번에는 ' + cond[0] + '예요.';
+    var link = isLive(p.url) ? p.url : '';
+    var price = p.price ? '· 가격: ' + p.price : '· 가격: 원문 확인 필요';
+    var ben = (p.benefits || []).filter(verifiedBenefit);
+    var condition = (p.cautions || []).slice(0,3).map(function(v){return '· 주의: '+v;});
+    var benefits = ben.slice(0,3).map(function(v){return '· 혜택: '+v;});
+    var disclosure = {paid:'[광고] 업체에서 광고비 또는 제품 등 경제적 대가를 제공받았습니다.',affiliate:'[제휴 광고] 이 링크를 통한 구매·가입 시 작성자에게 수수료가 지급될 수 있습니다.',own:'[광고] 판매·운영 주체의 상품 소개입니다.',none:''}[opts.relationship];
+    var pending = !opts.relationship || disclosure === undefined;
+    function body(lines) {
+      return [pending ? '[미확정 초안 — 경제적 이해관계 확인 후 복사하세요]' : disclosure].concat(lines, [opts.deadline || '', opts.quota || '', link]).filter(Boolean).join('\n');
     }
-    function tail() {
-      return '\n\n' + link + (extra ? '\n\n(' + extra + ')' : '') + '\n\n※ 이 글은 업체로부터 소정의 혜택을 받고 작성했을 수 있습니다.';
-    }
-
-    var drafts = [];
-
-    /* 일상 1 */
-    drafts.push({
-      key: 'daily1', label: '일상 1', kind: '일상',
-      title: cut('요즘 ' + name + ' 이야기 듣고 비용부터 견적 내봤어요', 48),
-      body: [
-        '평일 퇴근하고 ' + cafe + ' 눈팅만 하다가 오늘은 글을 써봅니다.',
-        '',
-        '얼마 전 ' + who + ' 입장에서 ' + name + ' 이야기를 듣게 됐는데, 조건이 생각보다 단순해서 놀랐어요.',
-        '· ' + b1,
-        b2 ? '· ' + b2 : '',
-        priceTxt ? '· 가격은 ' + priceTxt + ' 정도로 보면 됩니다' : '',
-        '',
-        cond.length ? condLine().trim() : '',
-        p.forWhom[0] ? '저처럼 처음 알아보는 분들은 “' + whoPhrase(p) + '” 조건부터 확인하시면 됩니다.' : '저처럼 처음 알아보는 분들은 조건부터 확인하시면 됩니다.',
-        tail()
-      ].filter(Boolean).join('\n')
-    });
-
-    /* 일상 2 */
-    drafts.push({
-      key: 'daily2', label: '일상 2', kind: '일상',
-      title: cut('이번 주말에 ' + name + ' 알아본 후기 (광고 아님)', 48),
-      body: [
-        '주말에 시간이 나서 ' + name + ' 관련해서 이것저것 비교해봤습니다.',
-        '',
-        '결론부터 말하면, 저는 "' + b1 + '" 이 문구에서 멈췄어요.',
-        '처음엔 다 비슷해 보이는데, 조건을 하나씩 뜯어보면 차이가 꽤 있더라고요.',
-        '',
-        '제가 본 기준은 세 가지입니다.',
-        '1. 실제로 내가 쓸 수 있는 조건인지',
-        '2. 나중에 추가로 나가는 비용이 있는지',
-        '3. 문의했을 때 언제까지 답을 주는지',
-        '',
-        '참고로 ' + priceTxt + ' 정도면 ' + who + ' 기준에서 무리 없는 선이에요.',
-        '혹시 더 좋은 조건 아시는 분 있으면 댓글로 알려주세요.',
-        tail()
-      ].filter(Boolean).join('\n')
-    });
-
-    /* 고민 1 */
-    drafts.push({
-      key: 'worry1', label: '고민 1', kind: '고민',
-      title: cut(name + ' 때문에 며칠째 고민 중입니다', 48),
-      body: [
-        '안녕하세요, ' + cafe + '에서 처음 글 씁니다.',
-        '',
-        '상황은 이렇습니다. ' + (persona.desc || who + ' 입장에서 결정을 못 하고 있어요.'),
-        '',
-        '궁금한 점',
-        '1. ' + b1 + ' 이 조건이 실제로 지켜지는지',
-        '2. 신청하고 나서 취소나 변경이 어려운지',
-        '3. ' + (p.cautions[0] ? cut(p.cautions[0], 60) : '따로 챙겨야 하는 서류나 조건이 있는지'),
-        '',
-        '가격은 ' + priceTxt + ' 정도로 알고 있는데, 이 정도면 괜찮은 편인가요?',
-        '경험 있으신 분 답변 주시면 정말 감사하겠습니다.',
-        '',
-        link
-      ].filter(Boolean).join('\n')
-    });
-
-    /* 고민 2 */
-    drafts.push({
-      key: 'worry2', label: '고민 2', kind: '고민',
-      title: cut(name + ' 지금 해도 될까요? 조언 부탁드려요', 48),
-      body: [
-        ' ' + (deadline ? deadline + '라서 마음이 급해졌습니다.' : '시기가 애매해서 계속 미루고 있어요.'),
-        '',
-        '제가 걱정하는 건 두 가지예요.',
-        '· ' + (p.cautions[0] ? cut(p.cautions[0], 70) : '조건이 바뀌면 손해가 아닐까'),
-        '· ' + (p.cautions[1] ? cut(p.cautions[1], 70) : '나중에 해지·변경이 어렵지 않을까'),
-        '',
-        '반대로 마음이 기운 이유는 ' + b1 + ' 때문입니다.',
-        b2 ? '· ' + b2 : '',
-        '',
-        who + ' 입장에서 먼저 해보신 분 계시면 어떤 점을 확인하고 결정하셨는지 궁금합니다.',
-        tail()
-      ].filter(Boolean).join('\n')
-    });
-
-    /* 정보 1 */
-    var info1 = [
-      '[' + p.category + '] ' + name + ' 조건 정리해봤습니다',
-      '',
-      '페이지에 적힌 내용을 제가 이해한 대로만 정리했습니다. 숫자는 꼭 원문에서 다시 확인하세요.'
+    var drafts = [
+      {key:'daily1', label:'일상 1', kind:'일상', title:name+' 구매 전 읽어볼 조건', body:body(['광고·상품 페이지에 안내된 조건을 정리했습니다.',price].concat(benefits,condition,['자세한 내용은 판매처에서 확인하세요.']))},
+      {key:'daily2', label:'일상 2', kind:'일상', title:name+' 비교할 때 확인할 항목', body:body(['가격만 비교하기 전에 같은 조건인지 확인해 보세요.',price,'· 추가 비용, 배송, 변경·취소 조건 확인'].concat(condition,['직접 사용 후기나 품질 평가는 포함하지 않았습니다.']))},
+      {key:'worry1', label:'고민 1', kind:'고민', title:name+' 선택 전에 어떤 조건을 볼까요?', body:body([persona.name+'에게 필요한 조건을 확인하는 질문입니다.',price,'· 실제 이용 조건은 무엇인가요?','· 추가 비용 또는 제약이 있나요?','공식 출처나 실제 경험이 있는 분의 답변을 부탁합니다.'].concat(condition))},
+      {key:'worry2', label:'고민 2', kind:'고민', title:name+' 이용 가능 여부 확인할 사항', body:body(['아래 항목의 실제 조건을 확인해 주세요.'].concat(benefits,condition,['· 신청 대상과 문의 방법은 원문 확인']))},
+      {key:'info1', label:'정보 1', kind:'정보', title:name+' 조건 한눈에 보기', body:body([price].concat(benefits,condition,(p.forWhom||[]).slice(0,2).map(function(v){return '· 대상: '+v;}),['표기된 수치와 조건은 원문과 대조해 주세요.']))},
+      {key:'info2', label:'정보 2', kind:'정보', title:'구매 전 체크리스트: '+name, body:body(['1. 가격과 배송·추가 비용',price,'2. 제공 혜택과 적용 조건'].concat(benefits,['3. 변경·해지 등 주의사항'],condition))}
     ];
-    if (priceTxt) info1.push('', '■ 가격', '· ' + priceTxt);
-    if (ben.length) {
-      info1.push('', '■ 혜택');
-      ben.slice(0, 4).forEach(function (b) { info1.push('· ' + cut(b, 70)); });
-    }
-    if (p.forWhom.length) {
-      info1.push('', '■ 대상');
-      p.forWhom.slice(0, 2).forEach(function (b) { info1.push('· ' + cut(b, 70)); });
-    }
-    if (p.howTo[0]) info1.push('', '■ 신청 방법', '· ' + cut(p.howTo[0], 80));
-    if (p.cautions.length) {
-      info1.push('', '■ 주의');
-      p.cautions.slice(0, 3).forEach(function (b) { info1.push('· ' + cut(b, 70)); });
-    }
-    info1.push(condLine() || '');
-    info1.push('', '도움 되셨으면 추천 한 번 눌러주세요. 틀린 내용은 댓글로 알려주시면 고치겠습니다.');
-    drafts.push({
-      key: 'info1', label: '정보 1', kind: '정보',
-      title: cut('[' + p.category + '] ' + name + ' 조건 한 번에 정리', 48),
-      body: info1.filter(function (x) { return x !== '' || true; }).join('\n').replace(/\n\n\n+/g, '\n\n') + '\n\n' + link
-    });
-
-    /* 정보 2 */
-    drafts.push({
-      key: 'info2', label: '정보 2', kind: '정보',
-      title: cut(who + '가 ' + name + ' 고를 때 보는 기준 3가지', 48),
-      body: [
-        '같은 상품도 ' + who + '에게는 보는 순서가 다릅니다. 제가 정리한 기준 공유합니다.',
-        '',
-        '1. 먼저 확인 — ' + (p.forWhom[0] ? cut(p.forWhom[0], 60) : '내가 대상인지'),
-        '2. 숫자 확인 — ' + (priceTxt ? priceTxt + ' 이 실제로 얼마인지(기간·부가비용 포함)' : '가격과 기간'),
-        '3. 마지막 — ' + (p.cautions[0] ? cut(p.cautions[0], 60) : '해지·변경 조건'),
-        '',
-        '이 순서로 보면 ' + name + ' 말고 다른 곳을 볼 때도 판단이 빨라집니다.',
-        b1 ? '참고로 이번 건은 "' + cut(b1, 40) + '" 부분이 가장 눈에 들어왔습니다.' : '',
-        tail()
-      ].filter(Boolean).join('\n')
-    });
-
+    drafts.forEach(function(d){d.title=cut(d.title,48);});
+    // Clearly hypothetical moderation prompts, never invented endorsements.
     var comments = [
-      { u: '봄날의곰', t: '정보 감사합니다. 저도 같은 고민이었는데 도움됐어요.' },
-      { u: '초보살림꾼', t: (p.cautions[0] ? cut(p.cautions[0], 50) + ' 부분이 있던데 이것도 확인하셨나요?' : '혹시 신청 기간은 언제까지인가요?') },
-      { u: nick, me: true, t: cond.length ? (cond.join(', ') + '라고 합니다. 저도 그 부분 확인하고 있어요.') : '확인되는 대로 글에 업데이트할게요.' },
-      { u: '동네주민A', t: '저는 지난달에 알아봤는데 상담이 빨랐어요. 참고하세요.' },
-      { u: nick, me: true, t: '알려주셔서 감사합니다. 결정하게 되면 후기도 남길게요.' }
+      {u:'예상 질문 A',t:'배송비 포함 가격인지 확인할 수 있나요?'},
+      {u:nick,me:true,t:'판매처의 실제 조건을 확인한 뒤 답변하겠습니다.'},
+      {u:'예상 질문 B',t:'혜택 적용 대상과 제외 조건이 무엇인가요?'}
     ];
-    if (purpose === 'ask') {
-      drafts.forEach(function (d) {
-        if (d.kind === '정보') return;
-        d.body = d.body.replace(/\n\n※ 이 글은[^\n]*/, '');
-      });
-    }
-    return { drafts: drafts, comments: comments, persona: persona };
+    return {drafts:drafts, comments:comments, persona:persona, disclosurePending:pending};
   }
 
   /* ===================================================================
@@ -1946,13 +1863,13 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     opts = opts || {};
     var s = shortOf(p);
     var pr = priceShort(p);
-    var ben = (p.benefits || []).filter(function (b) { return !/찾지 못했/.test(b); });
+    var ben = (p.benefits || []).filter(verifiedBenefit);
     var heads = [];
     function hd(t) { var v = trimPunct(t); if (v && heads.indexOf(v) === -1 && v.length >= 6) heads.push(v); }
-    if (pr) hd(s + ', ' + pr + '부터');
+    if (pr) hd(s + ', ' + priceFrom(p));
     if (ben[0]) hd(cut(ben[0], 40));
     hd(s + ' 이 조건이면 해볼 만합니다');
-    if (pr) hd(pr + '에 끝내는 ' + s);
+    if (pr) hd(pr + ' 가격 조건 안내');
     hd(s + ', 신청 전 1분만 확인하세요');
     var subs = [];
     if (ben[1]) subs.push(cut(ben[1], 46));
@@ -1987,7 +1904,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       headline: heads.slice(0, 5),
       sub: subs2.slice(0, 3),
       bullets: bullets.slice(0, 4),
-      cta: [s + ' 신청하기', '조건 확인하기', pr ? pr + '부터 시작하기' : '무료로 확인하기', '문의 남기기'],
+      cta: [s + ' 신청하기', '조건 확인하기', pr ? '가격 조건 확인하기' : '자세히 확인하기', '문의 남기기'],
       caution: p.cautions.slice(0, 3),
       banned: bannedCheck([heads[0] || ''].concat(bullets).join(' '))
     };
@@ -2115,7 +2032,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
     /* 텍스트 */
     won: won, wonAuto: wonAuto, cut: cut, trimPunct: trimPunct, deent: deent,
     htmlToText: htmlToText, mdToPlain: mdToPlain, sentencesOf: sentencesOf,
-    normalizeUrl: normalizeUrl, isLive: isLive, domainOf: domainOf,
+    normalizeUrl: normalizeUrl, isLive: isLive, domainOf: domainOf, verifiedBenefit: verifiedBenefit,
     /* 읽기/분석 */
     readPage: readPage, analyze: analyze, bump: analyze,
     platformOf: platformOf, categories: CATEGORY_MAP, categoryByKey: categoryByKey, setCategory: setCategory,
@@ -4922,7 +4839,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       });
       p.price = H.$('#dg-m-price', box).value.trim() || p.price;
       var b = H.$('#dg-m-benefit', box).value.trim();
-      if (b) p.benefits = [b].concat(p.benefits);
+      if (b && A.verifiedBenefit(b)) p.benefits = [b].concat(p.benefits);
       st.product = p;
       buildAll(box, '직접 입력');
     });
@@ -5112,7 +5029,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
         '<p class="psub">제목은 <b>30자</b>까지 표시돼요. 30자를 넘으면 당근에서 동네 이름이 “우리 동네”로 바뀌어 보입니다. 마음에 드는 걸 고르고 복사하세요.</p>' +
         '<div id="dg-titles" style="margin-top:11px"></div>' +
         '<div class="field" style="margin-top:12px"><label for="dg-custom">고른 제목 고치기</label>' +
-          '<input id="dg-custom" type="text" maxlength="60" placeholder="제목을 직접 다듬어 보세요">' +
+          '<input id="dg-custom" type="text" maxlength="30" placeholder="제목을 직접 다듬어 보세요">' +
           '<p class="tip" id="dg-customcount">0자 / 30자</p></div>' +
         '<div class="field" style="margin-top:12px"><label for="dg-customben">대표 혜택·소개 문구 고치기</label>' +
           '<input id="dg-customben" type="text" maxlength="60" placeholder="이미지 아래에 들어갈 혜택·소개 문구"></div>' +
@@ -5157,6 +5074,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     });
 
     H.$('#dg-copyfinal', right).addEventListener('click', function () {
+      if (currentTitle().length > 30) { App.toast('제목은 30자 이하로 수정해 주세요.'); return; }
       App.copy(currentTitle(), this);
     });
     H.$('#dg-regen', right).addEventListener('click', function () {
@@ -5168,6 +5086,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     });
     H.$('#dg-allpng', right).addEventListener('click', function () {
       if (!st.creatives.length) { App.toast('이미지를 먼저 만들어 주세요.'); return; }
+      if (currentTitle().length > 30) { App.toast('제목은 30자 이하로 수정해 주세요.'); return; }
       var i = 0;
       (function next() {
         if (i >= st.creatives.length) { App.toast('저장을 시작했어요. 여러 파일 저장을 물으면 허용해 주세요.'); return; }
@@ -5185,6 +5104,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       if (!b) return;
       var c = st.creatives.filter(function (x) { return x.key === b.getAttribute('data-csave'); })[0];
       if (!c) return;
+      if (c.title.length > 30) { App.toast('제목은 30자 이하로 수정해 주세요.'); return; }
       A.canvas.download(c.canvas, 'danggeun-' + c.key + '.png');
       App.toast('세트 ' + c.key + ' 이미지를 저장했어요.');
     });
@@ -5376,7 +5296,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       },
       {
         label: '② 스레드 / 인스타그램',
-        text: ['🥕 ' + title, ben, '', '요즘 제일 많이 물어보는 그거, 정리해뒀어요 👇', link, '', '저장해두고 필요할 때 보세요 🌱',
+        text: ['🥕 ' + title, ben, '', '상품의 조건을 정리했습니다 👇', link, '', '저장해두고 필요할 때 보세요 🌱',
           '#생활혜택 #동네꿀팁 #제휴링크', DISCLOSURE].join('\n')
       },
       {
@@ -6362,9 +6282,9 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
 
   var TONES = {
     calm:     { name: '담백하게', flavor: '한 번에 다 바꾸려 하지 않아도 됩니다.', cta: '궁금한 점은 댓글로 남겨주세요.' },
-    friendly: { name: '친근하게', flavor: '저도 처음엔 뭐가 뭔지 몰라서 한참 헤맸어요 ㅎㅎ', cta: '같이 고민하는 분들께 도움이 되면 좋겠어요. 댓글 환영!' },
+    friendly: { name: '친근하게', flavor: '비교할 조건을 차근차근 살펴봐요.', cta: '같이 고민하는 분들께 도움이 되면 좋겠어요. 댓글 환영!' },
     direct:   { name: '직설적으로', flavor: '결론부터 말하면, 순서 문제입니다.', cta: '의견은 댓글로 주세요.' },
-    humor:    { name: '유머러스하게', flavor: '이거 알아보다가 하루 다 쓴 사람 여기 있습니다 🙋', cta: '저만 몰랐던 거면 댓글로 조용히 알려주세요 😅' }
+    humor:    { name: '유머러스하게', flavor: '정보는 많은데 어디서부터 봐야 할까요? 🙋', cta: '추가할 기준이 있다면 댓글로 알려주세요.' }
   };
 
   function tone(key) { return TONES[key] || TONES.calm; }
@@ -6372,18 +6292,18 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
   function build(topic, target, toneKey, seed) {
     var t = tone(toneKey);
     var tg = target || '요즘 이걸 고민하는 분';
-    var flavors = [t.flavor, '기준을 정해두면 고민할 시간이 줄어요.', '작게 시작하고 잘 되는 것만 늘리면 됩니다.', '숫자로 적어두면 판단이 빨라집니다.'];
+    var flavors = [t.flavor, '비교할 기준을 먼저 정해보세요.', '작게 시작하고 잘 되는 것만 늘리면 됩니다.', '확인된 수치를 기준으로 비교해 보세요.'];
     var fl = flavors[(seed || 0) % flavors.length];
 
     var empathy = [
-      '👀 ' + topic + ', 저도 똑같이 고민했어요.',
+      '👀 ' + topic + ', 어떤 점이 궁금한가요?',
       '',
-      tg + H.josa(tg, '이라면', '라면') + ' 한 번쯤 겪어봤을 그 상황.',
+      tg + H.josa(tg, '이라면', '라면') + ' 필요한 조건을 먼저 살펴보세요.',
       '',
       topic + ' 때문에 이것저것 알아보다 보면',
       '정보는 많은데 뭐가 맞는지 모르겠죠.',
       '',
-      '저는 결국 이렇게 정리했습니다.',
+      '확인할 항목은 다음과 같습니다.',
       '① 내 상황을 숫자로 적기',
       '② 한 번에 하나만 바꾸기',
       '③ 2주 뒤에 다시 보기',
@@ -6396,17 +6316,17 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     ].join('\n');
 
     var twist = [
-      '🙃 ' + topic + ', 비싼 게 답인 줄 알았는데 아니었습니다.',
+      '🙃 ' + topic + ', 가격만 보면 놓치는 조건은?',
       '',
-      '처음엔 "좋은 건 원래 비싼 거지" 싶었어요.',
-      '그런데 ' + tg + '에게 필요한 건 가격이 아니라 순서였습니다.',
+      '가격 이외에 비교할 항목도 있습니다.',
+      '그런데 ' + tg + '에게 필요한 조건부터 확인해 보세요.',
       '',
-      '순서만 바꿔도 체감이 달라지더라고요.',
+      '공식 판매·이용 정보를 먼저 확인해 보세요.',
       '· 먼저 기준 정하기',
       '· 그다음 비교하기',
       '· 마지막에 결정하기',
       '',
-      '이 순서가 결론을 바꿉니다.',
+      '비교 결과는 실제 조건에 따라 달라질 수 있습니다.',
       fl,
       '',
       t.cta,
@@ -6421,7 +6341,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       '2. 조건 — 숨은 비용·기간·해지 조건 확인',
       '3. 후기 — 비슷한 상황의 실제 사용자 3명 이상',
       '',
-      '이 셋만 확인하면 실패 확률이 확 줄어요.',
+      '이 세 항목을 실제 출처에서 확인하세요.',
       '저장해두고 비교할 때 꺼내 보세요.',
       '',
       fl,
@@ -6432,30 +6352,30 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     ].join('\n');
 
     var story = [
-      '🕒 어제 ' + topic + ' 알아보다가 3시간을 날렸습니다.',
+      '🕒 ' + topic + ' 알아볼 때 필요한 정보 정리',
       '',
-      '정보가 다 달라서 뭐가 맞는지 모르겠더라고요.',
-      '그래서 직접 정리했습니다.',
+      '판매처마다 안내 내용이 다를 수 있습니다.',
+      '다음 기준으로 비교해 보세요.',
       '',
       '· 처음엔 광고부터 보지 않기',
       '· 조건표 만들어서 같은 줄에 놓기',
       '· "나중에" 대신 오늘 하나만 결정하기',
       '',
-      '이렇게 하니 30분 만에 끝났어요.',
+      '확인되지 않은 비용이나 조건은 판매처에 문의하세요.',
       tg + '에게도 이 순서를 추천합니다.',
       '',
       fl,
       '',
       t.cta,
       '',
-      '#썰 #경험담 #' + tagOf(topic)
+      '#조건확인 #정보공유 #' + tagOf(topic)
     ].join('\n');
 
     return [
       { key: 'empathy', label: '① 공감형', hint: '같은 고민 → 내 해결법', text: empathy },
       { key: 'twist', label: '② 반전형', hint: '통념 부정 → 진짜 이유', text: twist },
       { key: 'list', label: '③ 리스트형', hint: '저장 유도 · 숫자 3개', text: list },
-      { key: 'story', label: '④ 썰형', hint: '경험담으로 신뢰 쌓기', text: story }
+      { key: 'story', label: '④ 썰형', hint: '비교 체크리스트', text: story }
     ];
   }
 
@@ -7357,16 +7277,16 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     { name: '훅', label: 'HOOK', len: 3, shot: '정면 클로즈업', en: 'extreme close-up of {p} held toward camera, eyes to lens', ko: '제품을 카메라 쪽으로 들고 정면을 바라보는 클로즈업' },
     { name: '문제', label: 'PROBLEM', len: 4, shot: '일상 공간 미디엄샷', en: 'medium shot in a cluttered home, frustrated expression, handheld', ko: '어수선한 집 안, 답답한 표정의 미디엄샷, 핸드헬드' },
     { name: '해결', label: 'SOLUTION', len: 5, shot: '제품 사용 장면', en: 'smooth shot of {p} in use, slow push-in, soft daylight', ko: '제품을 사용하는 장면, 천천히 다가가는 카메라, 부드러운 자연광' },
-    { name: '증거', label: 'PROOF', len: 4, shot: '비포·애프터 대비', en: 'split-screen before and after, clean composition, top light', ko: '비포·애프터 분할 화면, 깔끔한 구도, 상단 조명' },
+    { name: '증거', label: 'PROOF', len: 4, shot: '제품 특징·조건 비교', en: 'product details and factual specification cards, clean composition, top light', ko: '제품 특징과 확인된 사양 카드, 깔끔한 구도, 상단 조명' },
     { name: '반전/포인트', label: 'TWIST', len: 3, shot: '디테일 인서트', en: 'macro insert shot of a product detail, shallow depth of field', ko: '디테일 매크로 인서트, 얕은 심도' },
     { name: 'CTA', label: 'CTA', len: 3, shot: '텍스트 오버레이 엔드카드', en: 'clean end card with space for text overlay, brand color background', ko: '텍스트를 얹을 여백이 있는 엔드카드, 브랜드 컬러 배경' }
   ];
 
   var SCRIPTS = {
     hook: [
-      '{t}, 아직도 이렇게 하고 계세요?',
-      '{t} 때문에 시간 버리는 사람만 보면 안타까워서요.',
-      '솔직히 {t}, 이거 하나로 정리됩니다.'
+      '{t}, 확인해 볼 조건이 있습니다.',
+      '{t} 고르기 전 어떤 조건을 비교할까요?',
+      '{t}, 선택할 때 확인할 항목을 정리합니다.'
     ],
     problem: [
       '매번 같은 자리에서 막히죠. 방법은 많은데 뭐가 맞는지 모르겠고요.',
@@ -7374,24 +7294,24 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       '한 번 잘못 고르면 다시 되돌리기 어렵다는 게 문제입니다.'
     ],
     solution: [
-      '그래서 순서를 바꿨습니다. 기준 → 비교 → 결정, 이 세 단계면 끝.',
-      '핵심은 {t}를 한 번에 바꾸지 않는 것. 하나씩만 바꿔도 체감이 다릅니다.',
-      '이렇게 쓰면 준비 시간이 절반으로 줄어요.'
+      '기준을 정하고, 조건을 비교한 뒤 결정해 보세요.',
+      '{t}의 공식 안내에서 가격과 기능을 확인해 보세요.',
+      '사용 방법과 필요한 조건을 먼저 확인해 보세요.'
     ],
     proof: [
-      '직접 써보니 차이가 눈에 보였습니다. 전후를 같이 놓고 보면 확실해요.',
-      '같은 조건에서 비교해보니 결과가 이렇게 갈렸습니다.',
-      '숫자로 보면 더 분명합니다. 걸리는 시간이 줄었어요.'
+      '확인된 사양과 실제 사용 조건만 비교해 보세요.',
+      '비교할 때는 두 제품의 조건과 기준을 맞춰 주세요.',
+      '정확한 수치는 공식 정보에서 확인할 수 있습니다.'
     ],
     twist: [
-      '반전은 여기 있습니다. 비싼 게 답이 아니었어요.',
-      '사실 가장 중요한 건 스펙이 아니라 순서였습니다.',
-      '이 한 가지를 모르면 나머지는 다 소용없습니다.'
+      '가격뿐만 아니라 이용 조건도 확인해 보세요.',
+      '사양, 가격, 사용 조건을 함께 살펴보세요.',
+      '구매 전 필요한 조건을 한 번 더 확인해 주세요.'
     ],
     cta: [
-      '자세한 건 프로필 링크에 정리해뒀어요. 저장해 두고 보세요.',
-      '궁금하면 댓글에 "정보" 남겨주세요. 링크 보내드릴게요.',
-      '오늘 하나만 바꿔보세요. 다음 영상에서 결과 알려드릴게요.'
+      '필요하다면 이 내용을 저장하고 공식 조건을 확인해 보세요.',
+      '궁금한 점은 댓글에 남겨 주세요.',
+      '자세한 사항은 공식 안내를 확인해 주세요.'
     ]
   };
 
@@ -7407,7 +7327,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       t = end;
       var key = f.label.toLowerCase();
       var line = fill(H.pick(SCRIPTS[key] || SCRIPTS.solution), topic);
-      if (f.label === 'CTA' && target) line = target + '께 필요한 정보만 정리해뒀어요. 프로필 링크 확인해 주세요.';
+      if (f.label === 'CTA' && target) line = target + '이라면 필요한 조건을 공식 안내에서 확인해 주세요.';
       var subj = productEn || 'the product';
       var en = 'Vertical 9:16 short-form video, ' + f.en.replace(/\{p\}/g, subj) +
         ', natural color grade, shot on 35mm, 4k, no text';
@@ -7553,14 +7473,14 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
   var H = App.helpers, S = App.store, esc = App.esc, A = App.ads;
 
   var st = {
-    product: null, cafeName: '', purpose: 'intro', extra: '',
+    product: null, cafeName: '', purpose: 'intro', extra: '', relationship: '',
     personas: [], persona: null, customPersona: null,
     deadline: '', quota: '', nick: '오늘도담음',
     drafts: [], cur: 0, edit: false, edits: {}
   };
 
   function reset() {
-    st.product = null; st.cafeName = ''; st.purpose = 'intro'; st.extra = '';
+    st.product = null; st.cafeName = ''; st.purpose = 'intro'; st.extra = ''; st.relationship = '';
     st.personas = []; st.persona = null; st.customPersona = null;
     st.deadline = ''; st.quota = ''; st.drafts = []; st.cur = 0; st.edit = false; st.edits = {}; st.comments = [];
   }
@@ -7613,10 +7533,11 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
             '<div><b>어떤 글을 쓸까요?</b><span class="ss">글의 목적을 고르면 다음 단계에서 누구의 입장에서 쓸지 정해요.</span></div></div>' +
             '<div class="stepgrid" id="cf-purposes" style="grid-template-columns:1fr">' +
               '<button class="pickcard' + (st.purpose === 'intro' ? ' on' : '') + '" type="button" data-purpose="intro">' +
-                '<b>상품·업체 소개</b><span>제목에 [협찬]을 달고, 써본 후기·혜택을 본 질문·관심 있는 분 공유 형태로 상품을 소개해요.</span></button>' +
+                '<b>상품·업체 소개</b><span>확인된 상품 조건을 소개하고 실제 이해관계를 명확히 표시해요.</span></button>' +
               '<button class="pickcard' + (st.purpose === 'ask' ? ' on' : '') + '" type="button" data-purpose="ask">' +
-                '<b>추천 요청</b><span>고민을 가진 사람의 입장에서 추천을 구해요. 업체 정보는 다른 회원이 추천하는 댓글로 다뤄요.</span></button>' +
+                '<b>추천 요청</b><span>실제 사용 경험을 가장하지 않고 질문 형식으로 조건을 확인해요.</span></button>' +
             '</div>' +
+            '<div class="field"><label for="cf-relationship">경제적 이해관계 (복사 전 필수)</label><select id="cf-relationship">' + [['','미확인 — 복사 제한'],['paid','광고비/제품 대가 제공'],['affiliate','제휴 수수료 가능'],['own','판매자·운영자 직접 홍보'],['none','경제적 이해관계 없음']].map(function(x){return '<option value="'+x[0]+'"'+(st.relationship===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('') + '</select></div>' +
             '<div class="field"><label for="cf-extra">추가 요청 <span class="muted small">(선택)</span></label>' +
               '<textarea id="cf-extra" style="min-height:70px" placeholder="예: 비용에 대한 고민을 다뤄 주세요. 과한 감탄사는 줄여 주세요.">' + esc(st.extra) + '</textarea></div>' +
           '</section>' +
@@ -7734,14 +7655,14 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     var box = H.$('#cf-banned', root);
     if (!box) return;
     var found = A.bannedCheck(d.title + ' ' + body);
-    var ad = /협찬|광고|제휴|업체로부터|소정의/.test(body);
+    var ad = /^\[(광고|제휴 광고)\]/.test(body);
     box.innerHTML =
       (found.length
         ? '<div class="graybox" style="background:#FFF6F6;border-color:#FFD9D9"><b style="color:#C63A3A">금칙 표현 ' + found.length + '건</b><br>' +
           found.map(function (f) { return esc(f.w) + ' → <b>' + esc(f.fix) + '</b>'; }).join('<br>') + '</div>'
         : '<div class="graybox" style="color:#158449"><b>금칙 표현 없음 ✓</b><br>최상급·보장·과장 표현이 발견되지 않았어요.</div>') +
       '<div class="graybox" style="margin-top:8px"><b>카페 규정 체크</b><br>' +
-        '· 광고·협찬 표기: ' + (ad ? '있음 ✓' : '없음 — 카페 규정에 따라 표기가 필요할 수 있어요') + '<br>' +
+        '· 광고·협찬 표기: ' + (ad ? '표기 있음 — 실제 관계 확인' : st.relationship === 'none' ? '경제적 관계 없음으로 선택' : '미확인 — 복사 전 실제 관계 입력') + '<br>' +
         '· 링크 1개 이하인지 확인<br>' +
         '· 같은 글을 여러 카페에 그대로 올리면 홍보성으로 신고될 수 있어요<br>' +
         '· 카페마다 홍보 게시판 여부가 다르니 게시판부터 확인하세요</div>';
@@ -7757,6 +7678,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       App.toast('상품을 불러왔어요.');
     });
     H.$('#cf-cafe', root).addEventListener('input', function () { st.cafeName = this.value; });
+    H.$('#cf-relationship', root).addEventListener('change', function () { st.relationship = this.value; if (st.drafts.length) generate(); });
     H.$('#cf-extra', root).addEventListener('input', function () { st.extra = this.value; });
     H.$('#cf-dead', root).addEventListener('input', function () { st.deadline = this.value; });
     H.$('#cf-quota', root).addEventListener('input', function () { st.quota = this.value; });
@@ -7829,7 +7751,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
     if (!root) return;
     var persona = st.customPersona || (st.personas[st.persona] || (st.product.personas || [])[0] || { name: '동네 이웃', desc: '' });
     var res = A.cafeDrafts(st.product, {
-      purpose: st.purpose, persona: persona, cafeName: st.cafeName || '동네 카페',
+      purpose: st.purpose, relationship: st.relationship, persona: persona, cafeName: st.cafeName || '동네 카페',
       nick: st.nick, deadline: st.deadline, quota: st.quota, extra: st.extra
     });
     st.drafts = res.drafts;
@@ -7873,9 +7795,14 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
         App.toast('원래 원고로 되돌렸어요.');
       });
     }
-    H.$('#cf-copybody', right).addEventListener('click', function () { App.copy(body, this); });
+    function disclosureOK() {
+      if (!st.relationship || /미확정 초안/.test(body)) { App.toast('경제적 이해관계를 먼저 확인해 주세요.'); return false; }
+      if (st.relationship !== 'none' && !/^\[(광고|제휴 광고)\]/.test(body)) { App.toast('본문 첫 줄에 정확한 광고 관계를 표시해 주세요.'); return false; }
+      return true;
+    }
+    H.$('#cf-copybody', right).addEventListener('click', function () { if (disclosureOK()) App.copy(body, this); });
     H.$('#cf-copyall', right).addEventListener('click', function () {
-      App.copy('[제목] ' + d.title + '\n\n' + body, this);
+      if (disclosureOK()) App.copy('[제목] ' + d.title + '\n\n' + body, this);
     });
   }
 })();
@@ -8632,9 +8559,14 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       };
     }
 
+    function uiStorageWarning() { App.toast('분석 결과는 생성했지만 보관함에 저장하지 못했어요.'); }
     function finish(p) {
       var saved = A.products.save(p);
-      state.product = saved;
+      state.product = saved || p;
+      if (!saved) {
+        uiStorageWarning();
+        state.view = 'detail'; detailView(root); return;
+      }
       setTimeout(function () {
         state.view = 'detail';
         detailView(root);
@@ -8857,9 +8789,10 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       p.title = H.$('#ed-title', root).value.trim() || p.title;
       var cat = H.$('#ed-cat', root).value;
       if (cat && cat !== p.category) A.setCategory(p, cat);
-      p.price = H.$('#ed-price', root).value.trim();
+      var editedPrice = H.$('#ed-price', root).value.trim();
+      if (editedPrice !== p.price) { p.price = editedPrice; p.priceSource = '사용자 직접 확인'; p.priceMin=0; p.priceMax=0; }
       var b0 = H.$('#ed-benefit', root).value.trim();
-      if (b0) p.benefits = [b0].concat((p.benefits || []).slice(1));
+      p.benefits = (b0 && A.verifiedBenefit(b0) ? [b0] : []).concat((p.benefits || []).slice(1).filter(A.verifiedBenefit));
       Array.prototype.forEach.call(root.querySelectorAll('[data-fedit]'), function (t) {
         var i = Number(t.getAttribute('data-fedit'));
         var v = t.value.trim();
@@ -8868,8 +8801,9 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
           fields[i].badge = '직접 수정';
         }
       });
-      A.products.save(p);
-      state.product = A.products.get(p.id) || p;
+      var saved = A.products.save(p);
+      if (!saved) { App.toast('저장하지 못했습니다. 보관함 용량을 확인해 주세요.'); return; }
+      state.product = saved;
       detailView(root);
       App.toast('수정 내용을 저장했어요.');
     });
@@ -8911,6 +8845,10 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
   'use strict';
   var H = App.helpers, esc = App.esc;
 
+  function publicHref(raw) {
+    try { var u = new URL(String(raw || '').trim()); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch(e) { return ''; }
+  }
+
   function readData(root) {
     var strengths = H.lines(H.$('#dt-strength', root).value);
     var reviews = H.lines(H.$('#dt-review', root).value).map(function (l) {
@@ -8925,9 +8863,13 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       price: H.$('#dt-price', root).value.trim(),
       listPrice: H.$('#dt-list', root).value.trim(),
       strengths: strengths.length ? strengths : ['핵심 강점을 입력하면 여기에 표시됩니다.'],
-      reviews: reviews,
+      reviews: H.$('#dt-review-ok',root).checked ? reviews : [],
+      reviewPending: reviews.length && !H.$('#dt-review-ok',root).checked,
       cta: H.$('#dt-cta', root).value.trim() || '지금 구매하기',
-      notice: H.$('#dt-notice', root).value.trim()
+      notice: H.$('#dt-notice', root).value.trim(),
+      shipping: H.$('#dt-ship', root).value.trim(),
+      returns: H.$('#dt-return', root).value.trim(),
+      ctaUrl: publicHref(H.$('#dt-url', root).value)
     };
   }
 
@@ -8952,11 +8894,11 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
         return '<div class="rv"><b>' + esc(r.who) + '</b>' + esc(r.text) + '</div>';
       }).join('') + '</section>' : '') +
       '<section><h2>구매 안내</h2><ul>' +
-        '<li>배송: 결제 후 2~3일 이내 발송</li>' +
-        '<li>교환·환불: 수령 후 7일 이내 가능</li>' +
+        (d.shipping ? '<li>배송: ' + esc(d.shipping) + '</li>' : '') +
+        (d.returns ? '<li>교환·환불: ' + esc(d.returns) + '</li>' : '') +
         (d.notice ? '<li>' + esc(d.notice) + '</li>' : '') +
       '</ul></section>' +
-      '<div class="cta"><div>' + esc(d.cta) + '</div></div>' +
+      '<div class="cta">' + (d.ctaUrl ? '<a href="'+esc(d.ctaUrl)+'" rel="noopener noreferrer">'+esc(d.cta)+'</a>' : '<div>구매 링크 미입력</div>') + '</div>' +
       '<div class="foot">※ 본 상품의 조건·가격은 판매처 사정에 따라 달라질 수 있습니다.<br>© ' + esc(d.brand) + '</div>' +
       '</div>';
   }
@@ -8984,7 +8926,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       '.rv{background:#FAFAFC;border-radius:12px;padding:13px;font-size:12.5px;line-height:1.7;color:#3A3A44;margin-top:10px}',
       '.rv b{display:block;font-size:11px;color:#4C24D6;margin-bottom:4px}',
       '.cta{position:sticky;bottom:0;padding:12px 16px 16px;background:#fff;border-top:1px solid #F0F0F5}',
-      '.cta div{display:block;height:48px;border-radius:12px;background:#6338F5;color:#fff;font-size:14.5px;font-weight:800;text-align:center;line-height:48px}',
+      '.cta div,.cta a{display:block;text-decoration:none;height:48px;border-radius:12px;background:#6338F5;color:#fff;font-size:14.5px;font-weight:800;text-align:center;line-height:48px}',
       '.foot{padding:16px 22px 30px;font-size:11px;line-height:1.7;color:#9A9AA6}'
     ].join('\n');
     return '<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n' +
@@ -9010,9 +8952,12 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
             '<div class="field"><label for="dt-strength">핵심 강점 3가지 <span class="muted small">(한 줄에 하나)</span></label>' +
             '<textarea id="dt-strength" placeholder="예약 급식으로 하루 4번 자동 배식&#10;앱으로 양·시간 조절&#10;분해 세척 가능한 STS304"></textarea></div>' +
             '<div class="field"><label for="dt-review">후기 <span class="muted small">(닉네임: 내용)</span></label>' +
-            '<textarea id="dt-review" placeholder="댕댕이집사: 출근할 때 걱정이 없어졌어요.&#10;초보견주: 세척이 쉬워서 좋습니다."></textarea></div>' +
+            '<textarea id="dt-review" placeholder="출처 확인한 실제 후기만 입력"></textarea><label><input id="dt-review-ok" type="checkbox"> 실제 후기이며 사용할 권한이 있음을 확인했습니다.</label></div>' +
             '<div class="row2"><div class="field"><label for="dt-cta">구매 버튼 문구</label><input id="dt-cta" type="text" placeholder="지금 구매하기"></div>' +
             '<div class="field"><label for="dt-notice">추가 안내</label><input id="dt-notice" type="text" placeholder="예: 무료 배송"></div></div>' +
+            '<div class="field"><label for="dt-url">실제 구매 URL (HTTPS)</label><input id="dt-url" type="url" placeholder="https://..."></div>' +
+            '<div class="field"><label for="dt-ship">확인된 배송 안내</label><input id="dt-ship" type="text" placeholder="실제 판매 정책만 입력"></div>' +
+            '<div class="field"><label for="dt-return">확인된 교환·환불 안내</label><input id="dt-return" type="text" placeholder="실제 판매 정책만 입력"></div>' +
             '<div class="actions"><button class="btn btn-primary btn-block" type="button" id="dt-build">미리보기 갱신</button>' +
             '<button class="btn btn-soft btn-block" type="button" id="dt-down">HTML 파일 다운로드</button></div>' +
             '<p class="hint">입력하는 대로 오른쪽 미리보기가 바뀝니다. 다운로드한 HTML은 그대로 배포할 수 있습니다.</p>' +
@@ -9022,7 +8967,7 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
           '</section></div>' +
         '</div>';
 
-      var fields = ['dt-brand', 'dt-name', 'dt-target', 'dt-price', 'dt-list', 'dt-strength', 'dt-review', 'dt-cta', 'dt-notice'];
+      var fields = ['dt-brand', 'dt-name', 'dt-target', 'dt-price', 'dt-list', 'dt-strength', 'dt-review', 'dt-cta', 'dt-notice', 'dt-url', 'dt-ship', 'dt-return', 'dt-review-ok'];
       var screen = H.$('#dt-screen', root);
 
       function refresh() {
@@ -9040,18 +8985,14 @@ var LOTTO_DATA = [{"no":1251,"date":"2026-11-21","n":[14,18,19,29,40,45],"b":1,"
       H.$('#dt-down', root).addEventListener('click', function () {
         var d = readData(root);
         if (!d.name) { App.toast('상품명을 먼저 입력해 주세요.'); H.$('#dt-name', root).focus(); return; }
+        if (d.reviewPending) { App.toast('입력한 실제 후기의 출처·사용 권한을 확인해 주세요.'); return; }
+        if (!d.ctaUrl) { App.toast('실제 HTTPS 구매 링크를 입력해 주세요.'); H.$('#dt-url',root).focus(); return; }
+        if (!d.shipping || !d.returns) { App.toast('실제 배송·교환/환불 정책을 입력해 주세요.'); return; }
         var safe = d.name.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 30);
         App.download('detail-' + (safe || 'page') + '.html', fullHtml(d), 'text/html;charset=utf-8');
         App.toast('상세페이지 HTML을 내려받았어요.');
       });
 
-      H.$('#dt-name', root).value = '반려견 자동급식기';
-      H.$('#dt-brand', root).value = '댕댕랩';
-      H.$('#dt-target', root).value = '맞벌이 견주';
-      H.$('#dt-list', root).value = '69000';
-      H.$('#dt-price', root).value = '49000';
-      H.$('#dt-strength', root).value = '예약 급식으로 하루 4번 자동 배식\n앱으로 양·시간 조절\n분해 세척 가능한 STS304';
-      H.$('#dt-review', root).value = '댕댕이집사: 출근할 때 걱정이 없어졌어요.\n초보견주: 세척이 쉬워서 좋습니다.';
       refresh();
     }
   });
