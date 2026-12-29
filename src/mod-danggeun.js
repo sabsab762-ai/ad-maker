@@ -296,7 +296,7 @@
       });
       p.price = H.$('#dg-m-price', box).value.trim() || p.price;
       var b = H.$('#dg-m-benefit', box).value.trim();
-      if (b) p.benefits = [b].concat(p.benefits);
+      if (b && A.verifiedBenefit(b)) p.benefits = [b].concat(p.benefits);
       st.product = p;
       buildAll(box, '직접 입력');
     });
@@ -486,7 +486,7 @@
         '<p class="psub">제목은 <b>30자</b>까지 표시돼요. 30자를 넘으면 당근에서 동네 이름이 “우리 동네”로 바뀌어 보입니다. 마음에 드는 걸 고르고 복사하세요.</p>' +
         '<div id="dg-titles" style="margin-top:11px"></div>' +
         '<div class="field" style="margin-top:12px"><label for="dg-custom">고른 제목 고치기</label>' +
-          '<input id="dg-custom" type="text" maxlength="60" placeholder="제목을 직접 다듬어 보세요">' +
+          '<input id="dg-custom" type="text" maxlength="30" placeholder="제목을 직접 다듬어 보세요">' +
           '<p class="tip" id="dg-customcount">0자 / 30자</p></div>' +
         '<div class="field" style="margin-top:12px"><label for="dg-customben">대표 혜택·소개 문구 고치기</label>' +
           '<input id="dg-customben" type="text" maxlength="60" placeholder="이미지 아래에 들어갈 혜택·소개 문구"></div>' +
@@ -531,6 +531,7 @@
     });
 
     H.$('#dg-copyfinal', right).addEventListener('click', function () {
+      if (currentTitle().length > 30) { App.toast('제목은 30자 이하로 수정해 주세요.'); return; }
       App.copy(currentTitle(), this);
     });
     H.$('#dg-regen', right).addEventListener('click', function () {
@@ -542,6 +543,7 @@
     });
     H.$('#dg-allpng', right).addEventListener('click', function () {
       if (!st.creatives.length) { App.toast('이미지를 먼저 만들어 주세요.'); return; }
+      if (currentTitle().length > 30) { App.toast('제목은 30자 이하로 수정해 주세요.'); return; }
       var i = 0;
       (function next() {
         if (i >= st.creatives.length) { App.toast('저장을 시작했어요. 여러 파일 저장을 물으면 허용해 주세요.'); return; }
@@ -559,6 +561,7 @@
       if (!b) return;
       var c = st.creatives.filter(function (x) { return x.key === b.getAttribute('data-csave'); })[0];
       if (!c) return;
+      if (c.title.length > 30) { App.toast('제목은 30자 이하로 수정해 주세요.'); return; }
       A.canvas.download(c.canvas, 'danggeun-' + c.key + '.png');
       App.toast('세트 ' + c.key + ' 이미지를 저장했어요.');
     });
@@ -750,7 +753,7 @@
       },
       {
         label: '② 스레드 / 인스타그램',
-        text: ['🥕 ' + title, ben, '', '요즘 제일 많이 물어보는 그거, 정리해뒀어요 👇', link, '', '저장해두고 필요할 때 보세요 🌱',
+        text: ['🥕 ' + title, ben, '', '상품의 조건을 정리했습니다 👇', link, '', '저장해두고 필요할 때 보세요 🌱',
           '#생활혜택 #동네꿀팁 #제휴링크', DISCLOSURE].join('\n')
       },
       {

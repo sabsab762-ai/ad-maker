@@ -9,16 +9,16 @@
     { name: '훅', label: 'HOOK', len: 3, shot: '정면 클로즈업', en: 'extreme close-up of {p} held toward camera, eyes to lens', ko: '제품을 카메라 쪽으로 들고 정면을 바라보는 클로즈업' },
     { name: '문제', label: 'PROBLEM', len: 4, shot: '일상 공간 미디엄샷', en: 'medium shot in a cluttered home, frustrated expression, handheld', ko: '어수선한 집 안, 답답한 표정의 미디엄샷, 핸드헬드' },
     { name: '해결', label: 'SOLUTION', len: 5, shot: '제품 사용 장면', en: 'smooth shot of {p} in use, slow push-in, soft daylight', ko: '제품을 사용하는 장면, 천천히 다가가는 카메라, 부드러운 자연광' },
-    { name: '증거', label: 'PROOF', len: 4, shot: '비포·애프터 대비', en: 'split-screen before and after, clean composition, top light', ko: '비포·애프터 분할 화면, 깔끔한 구도, 상단 조명' },
+    { name: '증거', label: 'PROOF', len: 4, shot: '제품 특징·조건 비교', en: 'product details and factual specification cards, clean composition, top light', ko: '제품 특징과 확인된 사양 카드, 깔끔한 구도, 상단 조명' },
     { name: '반전/포인트', label: 'TWIST', len: 3, shot: '디테일 인서트', en: 'macro insert shot of a product detail, shallow depth of field', ko: '디테일 매크로 인서트, 얕은 심도' },
     { name: 'CTA', label: 'CTA', len: 3, shot: '텍스트 오버레이 엔드카드', en: 'clean end card with space for text overlay, brand color background', ko: '텍스트를 얹을 여백이 있는 엔드카드, 브랜드 컬러 배경' }
   ];
 
   var SCRIPTS = {
     hook: [
-      '{t}, 아직도 이렇게 하고 계세요?',
-      '{t} 때문에 시간 버리는 사람만 보면 안타까워서요.',
-      '솔직히 {t}, 이거 하나로 정리됩니다.'
+      '{t}, 확인해 볼 조건이 있습니다.',
+      '{t} 고르기 전 어떤 조건을 비교할까요?',
+      '{t}, 선택할 때 확인할 항목을 정리합니다.'
     ],
     problem: [
       '매번 같은 자리에서 막히죠. 방법은 많은데 뭐가 맞는지 모르겠고요.',
@@ -26,24 +26,24 @@
       '한 번 잘못 고르면 다시 되돌리기 어렵다는 게 문제입니다.'
     ],
     solution: [
-      '그래서 순서를 바꿨습니다. 기준 → 비교 → 결정, 이 세 단계면 끝.',
-      '핵심은 {t}를 한 번에 바꾸지 않는 것. 하나씩만 바꿔도 체감이 다릅니다.',
-      '이렇게 쓰면 준비 시간이 절반으로 줄어요.'
+      '기준을 정하고, 조건을 비교한 뒤 결정해 보세요.',
+      '{t}의 공식 안내에서 가격과 기능을 확인해 보세요.',
+      '사용 방법과 필요한 조건을 먼저 확인해 보세요.'
     ],
     proof: [
-      '직접 써보니 차이가 눈에 보였습니다. 전후를 같이 놓고 보면 확실해요.',
-      '같은 조건에서 비교해보니 결과가 이렇게 갈렸습니다.',
-      '숫자로 보면 더 분명합니다. 걸리는 시간이 줄었어요.'
+      '확인된 사양과 실제 사용 조건만 비교해 보세요.',
+      '비교할 때는 두 제품의 조건과 기준을 맞춰 주세요.',
+      '정확한 수치는 공식 정보에서 확인할 수 있습니다.'
     ],
     twist: [
-      '반전은 여기 있습니다. 비싼 게 답이 아니었어요.',
-      '사실 가장 중요한 건 스펙이 아니라 순서였습니다.',
-      '이 한 가지를 모르면 나머지는 다 소용없습니다.'
+      '가격뿐만 아니라 이용 조건도 확인해 보세요.',
+      '사양, 가격, 사용 조건을 함께 살펴보세요.',
+      '구매 전 필요한 조건을 한 번 더 확인해 주세요.'
     ],
     cta: [
-      '자세한 건 프로필 링크에 정리해뒀어요. 저장해 두고 보세요.',
-      '궁금하면 댓글에 "정보" 남겨주세요. 링크 보내드릴게요.',
-      '오늘 하나만 바꿔보세요. 다음 영상에서 결과 알려드릴게요.'
+      '필요하다면 이 내용을 저장하고 공식 조건을 확인해 보세요.',
+      '궁금한 점은 댓글에 남겨 주세요.',
+      '자세한 사항은 공식 안내를 확인해 주세요.'
     ]
   };
 
@@ -59,7 +59,7 @@
       t = end;
       var key = f.label.toLowerCase();
       var line = fill(H.pick(SCRIPTS[key] || SCRIPTS.solution), topic);
-      if (f.label === 'CTA' && target) line = target + '께 필요한 정보만 정리해뒀어요. 프로필 링크 확인해 주세요.';
+      if (f.label === 'CTA' && target) line = target + '이라면 필요한 조건을 공식 안내에서 확인해 주세요.';
       var subj = productEn || 'the product';
       var en = 'Vertical 9:16 short-form video, ' + f.en.replace(/\{p\}/g, subj) +
         ', natural color grade, shot on 35mm, 4k, no text';

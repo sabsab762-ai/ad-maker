@@ -180,9 +180,14 @@
       };
     }
 
+    function uiStorageWarning() { App.toast('분석 결과는 생성했지만 보관함에 저장하지 못했어요.'); }
     function finish(p) {
       var saved = A.products.save(p);
-      state.product = saved;
+      state.product = saved || p;
+      if (!saved) {
+        uiStorageWarning();
+        state.view = 'detail'; detailView(root); return;
+      }
       setTimeout(function () {
         state.view = 'detail';
         detailView(root);
@@ -405,9 +410,10 @@
       p.title = H.$('#ed-title', root).value.trim() || p.title;
       var cat = H.$('#ed-cat', root).value;
       if (cat && cat !== p.category) A.setCategory(p, cat);
-      p.price = H.$('#ed-price', root).value.trim();
+      var editedPrice = H.$('#ed-price', root).value.trim();
+      if (editedPrice !== p.price) { p.price = editedPrice; p.priceSource = '사용자 직접 확인'; p.priceMin=0; p.priceMax=0; }
       var b0 = H.$('#ed-benefit', root).value.trim();
-      if (b0) p.benefits = [b0].concat((p.benefits || []).slice(1));
+      p.benefits = (b0 && A.verifiedBenefit(b0) ? [b0] : []).concat((p.benefits || []).slice(1).filter(A.verifiedBenefit));
       Array.prototype.forEach.call(root.querySelectorAll('[data-fedit]'), function (t) {
         var i = Number(t.getAttribute('data-fedit'));
         var v = t.value.trim();
@@ -416,8 +422,9 @@
           fields[i].badge = '직접 수정';
         }
       });
-      A.products.save(p);
-      state.product = A.products.get(p.id) || p;
+      var saved = A.products.save(p);
+      if (!saved) { App.toast('저장하지 못했습니다. 보관함 용량을 확인해 주세요.'); return; }
+      state.product = saved;
       detailView(root);
       App.toast('수정 내용을 저장했어요.');
     });

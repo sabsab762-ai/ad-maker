@@ -6,14 +6,14 @@
   var H = App.helpers, S = App.store, esc = App.esc, A = App.ads;
 
   var st = {
-    product: null, cafeName: '', purpose: 'intro', extra: '',
+    product: null, cafeName: '', purpose: 'intro', extra: '', relationship: '',
     personas: [], persona: null, customPersona: null,
     deadline: '', quota: '', nick: '오늘도담음',
     drafts: [], cur: 0, edit: false, edits: {}
   };
 
   function reset() {
-    st.product = null; st.cafeName = ''; st.purpose = 'intro'; st.extra = '';
+    st.product = null; st.cafeName = ''; st.purpose = 'intro'; st.extra = ''; st.relationship = '';
     st.personas = []; st.persona = null; st.customPersona = null;
     st.deadline = ''; st.quota = ''; st.drafts = []; st.cur = 0; st.edit = false; st.edits = {}; st.comments = [];
   }
@@ -66,10 +66,11 @@
             '<div><b>어떤 글을 쓸까요?</b><span class="ss">글의 목적을 고르면 다음 단계에서 누구의 입장에서 쓸지 정해요.</span></div></div>' +
             '<div class="stepgrid" id="cf-purposes" style="grid-template-columns:1fr">' +
               '<button class="pickcard' + (st.purpose === 'intro' ? ' on' : '') + '" type="button" data-purpose="intro">' +
-                '<b>상품·업체 소개</b><span>제목에 [협찬]을 달고, 써본 후기·혜택을 본 질문·관심 있는 분 공유 형태로 상품을 소개해요.</span></button>' +
+                '<b>상품·업체 소개</b><span>확인된 상품 조건을 소개하고 실제 이해관계를 명확히 표시해요.</span></button>' +
               '<button class="pickcard' + (st.purpose === 'ask' ? ' on' : '') + '" type="button" data-purpose="ask">' +
-                '<b>추천 요청</b><span>고민을 가진 사람의 입장에서 추천을 구해요. 업체 정보는 다른 회원이 추천하는 댓글로 다뤄요.</span></button>' +
+                '<b>추천 요청</b><span>실제 사용 경험을 가장하지 않고 질문 형식으로 조건을 확인해요.</span></button>' +
             '</div>' +
+            '<div class="field"><label for="cf-relationship">경제적 이해관계 (복사 전 필수)</label><select id="cf-relationship">' + [['','미확인 — 복사 제한'],['paid','광고비/제품 대가 제공'],['affiliate','제휴 수수료 가능'],['own','판매자·운영자 직접 홍보'],['none','경제적 이해관계 없음']].map(function(x){return '<option value="'+x[0]+'"'+(st.relationship===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('') + '</select></div>' +
             '<div class="field"><label for="cf-extra">추가 요청 <span class="muted small">(선택)</span></label>' +
               '<textarea id="cf-extra" style="min-height:70px" placeholder="예: 비용에 대한 고민을 다뤄 주세요. 과한 감탄사는 줄여 주세요.">' + esc(st.extra) + '</textarea></div>' +
           '</section>' +
@@ -187,14 +188,14 @@
     var box = H.$('#cf-banned', root);
     if (!box) return;
     var found = A.bannedCheck(d.title + ' ' + body);
-    var ad = /협찬|광고|제휴|업체로부터|소정의/.test(body);
+    var ad = /^\[(광고|제휴 광고)\]/.test(body);
     box.innerHTML =
       (found.length
         ? '<div class="graybox" style="background:#FFF6F6;border-color:#FFD9D9"><b style="color:#C63A3A">금칙 표현 ' + found.length + '건</b><br>' +
           found.map(function (f) { return esc(f.w) + ' → <b>' + esc(f.fix) + '</b>'; }).join('<br>') + '</div>'
         : '<div class="graybox" style="color:#158449"><b>금칙 표현 없음 ✓</b><br>최상급·보장·과장 표현이 발견되지 않았어요.</div>') +
       '<div class="graybox" style="margin-top:8px"><b>카페 규정 체크</b><br>' +
-        '· 광고·협찬 표기: ' + (ad ? '있음 ✓' : '없음 — 카페 규정에 따라 표기가 필요할 수 있어요') + '<br>' +
+        '· 광고·협찬 표기: ' + (ad ? '표기 있음 — 실제 관계 확인' : st.relationship === 'none' ? '경제적 관계 없음으로 선택' : '미확인 — 복사 전 실제 관계 입력') + '<br>' +
         '· 링크 1개 이하인지 확인<br>' +
         '· 같은 글을 여러 카페에 그대로 올리면 홍보성으로 신고될 수 있어요<br>' +
         '· 카페마다 홍보 게시판 여부가 다르니 게시판부터 확인하세요</div>';
@@ -210,6 +211,7 @@
       App.toast('상품을 불러왔어요.');
     });
     H.$('#cf-cafe', root).addEventListener('input', function () { st.cafeName = this.value; });
+    H.$('#cf-relationship', root).addEventListener('change', function () { st.relationship = this.value; if (st.drafts.length) generate(); });
     H.$('#cf-extra', root).addEventListener('input', function () { st.extra = this.value; });
     H.$('#cf-dead', root).addEventListener('input', function () { st.deadline = this.value; });
     H.$('#cf-quota', root).addEventListener('input', function () { st.quota = this.value; });
@@ -282,7 +284,7 @@
     if (!root) return;
     var persona = st.customPersona || (st.personas[st.persona] || (st.product.personas || [])[0] || { name: '동네 이웃', desc: '' });
     var res = A.cafeDrafts(st.product, {
-      purpose: st.purpose, persona: persona, cafeName: st.cafeName || '동네 카페',
+      purpose: st.purpose, relationship: st.relationship, persona: persona, cafeName: st.cafeName || '동네 카페',
       nick: st.nick, deadline: st.deadline, quota: st.quota, extra: st.extra
     });
     st.drafts = res.drafts;
@@ -326,9 +328,14 @@
         App.toast('원래 원고로 되돌렸어요.');
       });
     }
-    H.$('#cf-copybody', right).addEventListener('click', function () { App.copy(body, this); });
+    function disclosureOK() {
+      if (!st.relationship || /미확정 초안/.test(body)) { App.toast('경제적 이해관계를 먼저 확인해 주세요.'); return false; }
+      if (st.relationship !== 'none' && !/^\[(광고|제휴 광고)\]/.test(body)) { App.toast('본문 첫 줄에 정확한 광고 관계를 표시해 주세요.'); return false; }
+      return true;
+    }
+    H.$('#cf-copybody', right).addEventListener('click', function () { if (disclosureOK()) App.copy(body, this); });
     H.$('#cf-copyall', right).addEventListener('click', function () {
-      App.copy('[제목] ' + d.title + '\n\n' + body, this);
+      if (disclosureOK()) App.copy('[제목] ' + d.title + '\n\n' + body, this);
     });
   }
 })();
